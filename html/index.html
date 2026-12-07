@@ -101,6 +101,7 @@ main{position:relative}
 .full{position:fixed;inset:0;z-index:50;background:#000;display:none}
 .full.on{display:block}
 .full .stage video,.full .stage img{object-fit:contain}
+#grid:not(.fill) .stage video,#grid:not(.fill) .stage img{object-fit:contain}
 #grid.solo .stage video,#grid.solo .stage img{object-fit:contain}
 .full .top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:12px;padding:12px 16px;background:rgba(14,17,20,.7);z-index:2}
 .full .top .btn{margin-left:auto}
@@ -222,7 +223,7 @@ nav .whoami{margin-top:auto}
   #views button{flex:none}
   .seg button{min-height:40px}
   #grid{grid-template-columns:repeat(var(--mcols,1),minmax(0,1fr))!important;grid-auto-rows:auto!important;background-image:none!important;gap:6px}
-  #grid .tile{grid-column:auto!important;grid-row:auto!important;aspect-ratio:16/9}
+  #grid .tile{grid-column:auto!important;grid-row:auto!important;aspect-ratio:var(--ar,16/9)}
   .tile.idle .bar{opacity:1;transform:none;pointer-events:auto}
   .bar{padding:4px 6px;font-size:12px}
   .act{opacity:1}
@@ -372,6 +373,10 @@ a[data-route][hidden]{display:none!important}
         <div class="seg" role="group" aria-label="Type d'affichage">
           <button data-mode="video">Vidéo</button><button data-mode="image">Images</button>
         </div>
+        <div class="seg" role="group" aria-label="Cadrage">
+          <button id="fillBtn" aria-pressed="false" title="Remplit chaque tuile quitte à rogner les bords ; sinon l'image est affichée en entier">Remplir</button>
+        </div>
+        <button class="btn editonly" id="fitBtn" title="Donne à chaque tuile de la vue le format de sa caméra, en gardant sa largeur">Ajuster aux formats</button>
         <div class="seg editonly" role="group" aria-label="Finesse de la grille" id="cols"><span class="lbl">Grille</span></div>
         <button class="btn editonly" id="resetBtn">Réinitialiser</button>
         <button class="btn desktoponly" id="editBtn" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>Modifier la disposition</span></button>
@@ -637,13 +642,18 @@ const curMode = () => isMobile() ? (S.mmode || 'image') : S.mode;
 const LABELS = {person:'personne', cat:'chat', dog:'chien', car:'voiture', bicycle:'vélo', motorcycle:'moto', bird:'oiseau', package:'colis'};
 const $ = (s) => document.querySelector(s);
 const app = $('#app'), grid = $('#grid');
+let RATIO = {};
+// Format de chaque caméra (largeur / hauteur) ; hauteur en rangées pour une largeur donnée.
+// Une rangée vaut 9/16 d'une colonne : une tuile w×h a donc un format de (w/h)·(16/9)
+const ratio = (id) => RATIO[id] || 16 / 9;
+const fitH = (id, w) => Math.max(1, Math.min(24, Math.round(w * 16 / 9 / ratio(id))));
 let cams = [], names = {}, S = null, editing = false, dragId = null, colW = 80, rowH = 45;
 const tiles = {};
 
 // ---------- persistence ----------
 function defaultView(ids) {
   const spans = {};
-  ids.forEach((id, i) => { spans[id] = i === 0 ? [6, 6] : [3, 3]; });
+  ids.forEach((id, i) => { const w = i === 0 ? 6 : 3; spans[id] = [w, fitH(id, w)]; });
   return { cols: 12, order: ids.slice(), hidden: [], spans };
 }
 function load() {
@@ -652,10 +662,27 @@ function load() {
   const fix = (v) => {
     v.order = v.order.filter((id) => cams.includes(id));
     v.hidden = v.hidden.filter((id) => cams.includes(id));
-    cams.forEach((id) => { if (!v.order.includes(id)) { v.order.push(id); v.spans[id] = [Math.max(1, Math.round(v.cols / 4)), Math.max(1, Math.round(v.cols / 4))]; } if (!v.spans[id]) v.spans[id] = [3, 3]; });
+    cams.forEach((id) => { if (!v.order.includes(id)) { v.order.push(id); const w = Math.max(1, Math.round(v.cols / 4)); v.spans[id] = [w, fitH(id, w)]; } if (!v.spans[id]) v.spans[id] = [3, fitH(id, 3)]; });
   };
   Object.values(S.views).forEach((v) => { fix(v); if (v.portrait) fix(v.portrait); });
+  S.ratios = S.ratios || {};
+  Object.assign(RATIO, S.ratios);
+  // Une fois : les dispositions existantes prennent le format de chaque caméra (la largeur est gardée)
+  if (!S.arFit) { Object.values(S.views).forEach((v) => { fitView(v); if (v.portrait) fitView(v.portrait); }); S.arFit = 1; save(); }
   if (!S.views[S.current]) S.current = Object.keys(S.views)[0];
+}
+function fitView(v) { v.order.forEach((id) => { if (v.spans[id]) v.spans[id][1] = fitH(id, v.spans[id][0]); }); }
+// Format réel lu sur l'image reçue : s'il diffère de celui annoncé par Frigate, on le retient,
+// et les tuiles qui étaient au format annoncé suivent
+function learnRatio(id, w, h) {
+  if (!w || !h) return;
+  const r = w / h, old = ratio(id);
+  if (Math.abs(r - old) / old < 0.03) return;
+  const all = []; Object.values(S.views).forEach((v) => { all.push(v); if (v.portrait) all.push(v.portrait); });
+  const auto = all.filter((v) => v.spans[id] && v.spans[id][1] === fitH(id, v.spans[id][0]));
+  RATIO[id] = r; S.ratios[id] = r;
+  auto.forEach((v) => { v.spans[id][1] = fitH(id, v.spans[id][0]); });
+  save(); if (route === 'live') layout();
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 // Écran en hauteur (tablette en portrait) : chaque vue a sa propre disposition « portrait »,
@@ -815,7 +842,7 @@ function makeTile(id) {
       '<span class="dims mono"></span>' +
       '<button class="mini hide" aria-label="Masquer ' + names[id] + '">' + svg('<path d="M17.9 17.9A10 10 0 0 1 12 20c-7 0-10-8-10-8a18 18 0 0 1 4.1-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 10 8 10 8a18 18 0 0 1-2.2 3.2M1 1l22 22"/>') + '</button>' +
     '</div>' +
-    '<span class="resize" title="Redimensionner"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F5A524" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M21 9 9 21M21 16l-5 5"/></svg></span>';
+    '<span class="resize" title="Redimensionner (Maj : sans garder le format)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F5A524" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M21 9 9 21M21 16l-5 5"/></svg></span>';
   el.querySelector('.name').textContent = names[id];
   const msg = el.querySelector('.msg');
   const t = { el, id, player: null, inPip: false, stage: el.querySelector('.stage') };
@@ -849,7 +876,8 @@ function makeTile(id) {
     start[0] = Math.min(start[0], v.cols);
     const move = (m) => {
       const nw = Math.max(1, Math.min(v.cols, start[0] + Math.round((m.clientX - sx) / (colW + GAP))));
-      const nh = Math.max(1, Math.min(24, start[1] + Math.round((m.clientY - sy) / (rowH + GAP))));
+      // Le format de la caméra est gardé ; Maj enfoncée : hauteur libre
+      const nh = m.shiftKey ? Math.max(1, Math.min(24, start[1] + Math.round((m.clientY - sy) / (rowH + GAP)))) : fitH(id, nw);
       if (v.spans[id][0] !== nw || v.spans[id][1] !== nh) { v.spans[id] = [nw, nh]; styleTile(id); }
     };
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); save(); };
@@ -865,6 +893,7 @@ function makeTile(id) {
 const isSolo = () => { const v = view(); return !editing && !MQ.matches && cams.filter((id) => !v.hidden.includes(id)).length === 1; };
 function styleTile(id) {
   const v = view(), t = tiles[id], [w, h] = v.spans[id], cw = Math.min(w, v.cols);
+  t.el.style.setProperty('--ar', ratio(id).toFixed(4));
   if (isSolo()) { t.el.style.gridColumn = '1 / -1'; t.el.style.gridRow = 'span 1'; t.el.style.order = 0; t.el.querySelector('.dims').textContent = ''; return; }
   t.el.style.gridColumn = 'span ' + cw; t.el.style.gridRow = 'span ' + h; t.el.style.order = v.order.indexOf(id);
   t.el.querySelector('.dims').textContent = cw + '×' + h;
@@ -879,19 +908,9 @@ function measure() {
   const solo = isSolo(); grid.classList.toggle('solo', solo);
   if (solo) {
     const top = grid.getBoundingClientRect().top + (document.scrollingElement ? document.scrollingElement.scrollTop : 0);
-    rowH = Math.max(200, Math.min(w * 9 / 16, window.innerHeight - top - 16));
+    const one = cams.find((id) => !v.hidden.includes(id));
+    rowH = Math.max(200, Math.min(w / ratio(one), window.innerHeight - top - 16));
     grid.style.gridAutoRows = rowH.toFixed(2) + 'px'; grid.style.backgroundSize = ''; return;
-  }
-  // Écran plus haut que la disposition (tablette en portrait…) : étirer les rangées pour remplir
-  // la hauteur disponible au lieu de laisser les caméras en haut (2,2× au plus)
-  if (!MQ.matches && !editing) {
-    const rows = Math.round((grid.scrollHeight + GAP) / (rowH + GAP));
-    const top = grid.getBoundingClientRect().top + (document.scrollingElement ? document.scrollingElement.scrollTop : 0);
-    const avail = window.innerHeight - top - 16;
-    if (rows > 0 && avail > 200) {
-      const fit = (avail - GAP * (rows - 1)) / rows;
-      if (fit > rowH * 1.05) { rowH = Math.min(fit, rowH * 2.2); grid.style.gridAutoRows = rowH.toFixed(2) + 'px'; }
-    }
   }
   grid.style.backgroundSize = (colW + GAP).toFixed(2) + 'px ' + (rowH + GAP).toFixed(2) + 'px';
 }
@@ -911,6 +930,7 @@ function layout() {
   $('#count').textContent = (cams.length - v.hidden.length) + ' / ' + cams.length + ' caméras' + (isTall() ? ' · portrait' : '');
   renderViews(); renderCols(); renderHidden();
   document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === curMode())));
+  grid.classList.toggle('fill', !!S.fill); $('#fillBtn').setAttribute('aria-pressed', String(!!S.fill));
   const mc = S.mcols || 1; grid.style.setProperty('--mcols', mc);
   document.querySelectorAll('[data-mcols]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.mcols) === mc)));
   app.classList.toggle('nonav', !S.nav);
@@ -2685,7 +2705,12 @@ async function boot() {
   CFG = cfg;
   cams = Object.keys(cfg.cameras).filter((id) => cfg.cameras[id].enabled !== false);
   cams.forEach((id) => { const c = cfg.cameras[id]; names[id] = c.friendly_name || id.replace(/_/g, ' ').replace(/^./, (x) => x.toUpperCase()); });
+  cams.forEach((id) => { const d = cfg.cameras[id].detect || {}; if (d.width > 0 && d.height > 0) RATIO[id] = d.width / d.height; });
   load();
+  grid.addEventListener('loadedmetadata', (e) => { const t = e.target.closest && e.target.closest('.tile'); if (t) learnRatio(t.dataset.id, e.target.videoWidth, e.target.videoHeight); }, true);
+  grid.addEventListener('load', (e) => { const t = e.target.tagName === 'IMG' && e.target.closest('.tile'); if (t) learnRatio(t.dataset.id, e.target.naturalWidth, e.target.naturalHeight); }, true);
+  $('#fillBtn').onclick = () => { S.fill = !S.fill; save(); layout(); };
+  $('#fitBtn').onclick = () => { fitView(view()); save(); layout(); };
   cams.forEach((id) => { tiles[id] = makeTile(id); grid.appendChild(tiles[id].el); });
   $('#navBtn').onclick = () => { S.nav = !S.nav; save(); layout(); };
   $('#editBtn').onclick = () => setEditing(!editing);
