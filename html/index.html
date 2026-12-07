@@ -665,7 +665,8 @@ let RATIO = {};
 // Format de chaque caméra (largeur / hauteur) ; hauteur en rangées pour une largeur donnée.
 // Une rangée vaut 9/16 d'une colonne : une tuile w×h a donc un format de (w/h)·(16/9)
 const ratio = (id) => RATIO[id] || 16 / 9;
-const fitH = (id, w) => Math.max(1, Math.min(24, Math.round(w * 16 / 9 / ratio(id))));
+const MAXR = 128;
+const fitH = (id, w) => Math.max(1, Math.min(MAXR, Math.round(w * 16 / 9 / ratio(id))));
 let cams = [], names = {}, S = null, editing = false, dragId = null, colW = 80, rowH = 45;
 const tiles = {};
 
@@ -896,7 +897,7 @@ function makeTile(id) {
     const move = (m) => {
       const nw = Math.max(1, Math.min(v.cols, start[0] + Math.round((m.clientX - sx) / (colW + GAP))));
       // Le format de la caméra est gardé ; Maj enfoncée : hauteur libre
-      const nh = m.shiftKey ? Math.max(1, Math.min(24, start[1] + Math.round((m.clientY - sy) / (rowH + GAP)))) : fitH(id, nw);
+      const nh = m.shiftKey ? Math.max(1, Math.min(MAXR, start[1] + Math.round((m.clientY - sy) / (rowH + GAP)))) : fitH(id, nw);
       if (v.spans[id][0] !== nw || v.spans[id][1] !== nh) { v.spans[id] = [nw, nh]; styleTile(id); }
     };
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); save(); };
@@ -921,7 +922,9 @@ function styleTile(id) {
 // ---------- layout ----------
 function measure() {
   const v = view(), w = grid.clientWidth || 1000;
-  colW = (w - GAP * (v.cols - 1)) / v.cols; rowH = colW * 9 / 16;
+  colW = (w - GAP * (v.cols - 1)) / v.cols;
+  // Pas des rangées = 9/16 du pas des colonnes (écart compris) : une tuile w×h garde un format (w/h)·(16/9), même en grille fine
+  rowH = Math.max(4, (colW + GAP) * 9 / 16 - GAP);
   grid.style.gridTemplateColumns = 'repeat(' + v.cols + ', minmax(0, 1fr))';
   grid.style.gridAutoRows = rowH.toFixed(2) + 'px';
   const solo = isSolo(); grid.classList.toggle('solo', solo);
@@ -983,9 +986,9 @@ function renderViews() {
 }
 function renderCols() {
   const box = $('#cols'); box.querySelectorAll('button').forEach((b) => b.remove());
-  [6, 8, 12, 16].forEach((n) => {
+  [6, 8, 12, 16, 24, 32, 48].forEach((n) => {
     const b = document.createElement('button'); b.textContent = n; b.setAttribute('aria-label', n + ' colonnes'); b.setAttribute('aria-pressed', String(view().cols === n));
-    b.onclick = () => { const v = view(), r = n / v.cols; Object.keys(v.spans).forEach((id) => { const [w, h] = v.spans[id]; v.spans[id] = [Math.max(1, Math.min(n, Math.round(w * r))), Math.max(1, Math.round(h * r))]; }); v.cols = n; save(); layout(); };
+    b.onclick = () => { const v = view(), r = n / v.cols; Object.keys(v.spans).forEach((id) => { const [w, h] = v.spans[id]; const fitted = h === fitH(id, w), nw = Math.max(1, Math.min(n, Math.round(w * r))); v.spans[id] = [nw, fitted ? fitH(id, nw) : Math.max(1, Math.min(MAXR, Math.round(h * r)))]; }); v.cols = n; save(); layout(); };
     box.appendChild(b);
   });
 }
