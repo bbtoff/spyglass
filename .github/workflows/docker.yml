@@ -1,0 +1,162 @@
+name: Image Docker
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Test de bout en bout avant publication : démarrage, redirection, connexion, session
+      - name: Construire l'image de test
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: vigie:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Tester la connexion
+        run: |
+          set -e
+          docker run -d --name vigie-test -p 8080:80 -e FRIGATE_URL=http://127.0.0.1:9 \
+            -e VIGIE_USER=test -e VIGIE_PASSWORD=motdepasse-test vigie:test
+          for i in $(seq 1 20); do curl -sf localhost:8080/healthz >/dev/null && break; sleep 1; done
+          docker logs vigie-test
+          trap "docker logs vigie-test" EXIT
+          code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          [ "$(code localhost:8080/)" = 302 ]                 || { echo "/ devrait rediriger"; exit 1; }
+          curl -s -D - -o /dev/null localhost:8080/ | grep -i '^location: /login.html' || { echo "redirection non relative"; exit 1; }
+          curl -s -D - -o /dev/null -d 'user=x&password=y' localhost:8080/auth/login | grep -i '^location: /login.html' || { echo "redirection login non relative"; exit 1; }
+          [ "$(code localhost:8080/api/config)" = 401 ]       || { echo "/api sans session devrait être 401"; exit 1; }
+          [ "$(code localhost:8080/login.html)" = 200 ]       || { echo "login.html inaccessible"; exit 1; }
+          [ "$(code localhost:8080/manifest.webmanifest)" = 200 ] || { echo "manifest inaccessible"; exit 1; }
+          [ "$(code localhost:8080/icon-180.png)" = 200 ]     || { echo "icône inaccessible"; exit 1; }
+          [ "$(code localhost:8080/index.html)" = 302 ]       || { echo "index.html accessible sans session"; exit 1; }
+          loc=$(curl -s -o /dev/null -w '%{redirect_url}' -d 'user=test&password=faux&next=/' localhost:8080/auth/login)
+          echo "$loc" | grep -q 'login.html?e=1'              || { echo "mauvais mot de passe accepté"; exit 1; }
+          curl -s -c jar -o /dev/null -d 'user=test&password=motdepasse-test&next=/' localhost:8080/auth/login
+          grep -q vigie_session jar                           || { echo "pas de cookie de session"; exit 1; }
+          [ "$(code -b jar localhost:8080/)" = 200 ]          || { echo "page refusée avec session"; exit 1; }
+          [ "$(code -b jar localhost:8080/api/version)" = 502 ] || { echo "proxy /api avec session KO"; exit 1; }
+          curl -s -b jar localhost:8080/auth/me | grep -q '"user":"test"' || { echo "/auth/me KO"; exit 1; }
+          # Export : accepté depuis la page Vigie (en-tête Origin du même site), refusé depuis un autre site
+          [ "$(code -b jar -X POST -H 'Origin: http://localhost:8080' -H 'Content-Type: application/json' -d '{}' localhost:8080/api/export/entree/start/1/end/2)" = 502 ] || { echo "export refusé depuis Vigie"; exit 1; }
+          [ "$(code -b jar -X POST -H 'Origin: https://pirate.example' -H 'Content-Type: application/json' -d '{}' localhost:8080/api/export/entree/start/1/end/2)" = 403 ] || { echo "export accepté depuis un autre site"; exit 1; }
+          # Même un administrateur ne peut pas piloter Frigate (config, redémarrage) via Vigie
+          [ "$(code -b jar -X POST localhost:8080/api/restart)" = 403 ] || { echo "admin : redémarrage Frigate accepté"; exit 1; }
+          [ "$(code -b jar -X PUT localhost:8080/api/config/set)" = 403 ] || { echo "admin : modification de config acceptée"; exit 1; }
+          curl -s -D - -o /dev/null localhost:8080/login.html | grep -qi '^content-security-policy:' || { echo "CSP absente"; exit 1; }
+          curl -s -D - -o /dev/null -b jar localhost:8080/ | grep -qi '^x-frame-options: DENY' || { echo "X-Frame-Options absent"; exit 1; }
+          # Droits : création d'un compte limité depuis l'interface, puis vérification côté serveur
+          curl -s -b jar -H 'X-Vigie: 1' -H 'Content-Type: application/json' \
+            -d '{"action":"create","name":"invite","password":"motdepasse-invite","role":"user","features":["live"],"cameras":["entree"]}' \
+            localhost:8080/auth/users | grep -q '"ok":true'   || { echo "création de compte KO"; exit 1; }
+          [ "$(code -b jar -X POST -H 'Content-Type: application/json' -d '{"action":"delete","name":"invite"}' localhost:8080/auth/users)" = 403 ] || { echo "CSRF non bloqué"; exit 1; }
+          curl -s -c jar2 -o /dev/null -d 'user=invite&password=motdepasse-invite&next=/' localhost:8080/auth/login
+          [ "$(code -b jar2 localhost:8080/)" = 200 ]                        || { echo "invite : page refusée"; exit 1; }
+          [ "$(code -b jar2 localhost:8080/api/entree/latest.webp)" = 502 ]  || { echo "invite : caméra autorisée refusée"; exit 1; }
+          [ "$(code -b jar2 localhost:8080/api/garage/latest.webp)" = 403 ]  || { echo "invite : caméra interdite acceptée"; exit 1; }
+          [ "$(code -b jar2 localhost:8080/api/review?cameras=entree)" = 403 ] || { echo "invite : événements sans droit acceptés"; exit 1; }
+          [ "$(code -b jar2 -X POST localhost:8080/api/restart)" = 403 ]     || { echo "invite : redémarrage Frigate accepté"; exit 1; }
+          [ "$(code -b jar2 localhost:8080/auth/users)" = 403 ]              || { echo "invite : liste des comptes accessible"; exit 1; }
+          curl -s -b jar2 localhost:8080/auth/me | grep -q '"features":\["live"\]' || { echo "invite : droits incorrects"; exit 1; }
+          # Accès temporaire : lien invité limité à une caméra et au direct, puis révocation
+          G=$(curl -s -b jar -H 'X-Vigie: 1' -H 'Content-Type: application/json' \
+            -d '{"action":"create","label":"Voisin","hours":2,"features":["live"],"cameras":["entree"]}' localhost:8080/auth/guests)
+          echo "$G" | grep -q '"ok":true'                                    || { echo "création d'accès temporaire KO : $G"; exit 1; }
+          GID=$(echo "$G" | sed 's/.*"id":"\([a-z0-9]*\)".*/\1/'); GPATH=$(echo "$G" | sed 's#.*\(/g/[A-Za-z0-9_-]*\)".*#\1#')
+          [ "$(code -c jar3 localhost:8080$GPATH)" = 302 ]                  || { echo "lien invité refusé"; exit 1; }
+          grep -q vigie_session jar3                                         || { echo "lien invité : pas de session"; exit 1; }
+          curl -s -b jar3 localhost:8080/auth/me | grep -q '"role":"guest"'  || { echo "invité : rôle incorrect"; exit 1; }
+          [ "$(code -b jar3 localhost:8080/api/entree/latest.webp)" = 502 ]  || { echo "invité : caméra autorisée refusée"; exit 1; }
+          [ "$(code -b jar3 localhost:8080/api/garage/latest.webp)" = 403 ]  || { echo "invité : caméra interdite acceptée"; exit 1; }
+          [ "$(code -b jar3 localhost:8080/auth/guests)" = 403 ]             || { echo "invité : gestion des accès ouverte"; exit 1; }
+          [ "$(code -b jar3 localhost:8080/auth/journal)" = 403 ]            || { echo "invité : journal accessible"; exit 1; }
+          [ "$(code localhost:8080/g/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA)" = 302 ] || { echo "faux lien : pas de redirection"; exit 1; }
+          curl -s -b jar -H 'X-Vigie: 1' -H 'Content-Type: application/json' -d "{\"action\":\"revoke\",\"id\":\"$GID\"}" localhost:8080/auth/guests | grep -q '"ok":true' || { echo "révocation KO"; exit 1; }
+          [ "$(code -b jar3 localhost:8080/api/entree/latest.webp)" = 401 ]  || { echo "invité révoqué encore accepté"; exit 1; }
+          # Journal des connexions : échecs et ouvertures de lien enregistrés
+          J=$(curl -s -b jar localhost:8080/auth/journal)
+          echo "$J" | grep -q '"ev":"login_fail"'                            || { echo "journal : échec de connexion absent : $J"; exit 1; }
+          echo "$J" | grep -q '"ev":"guest_open"'                            || { echo "journal : lien invité absent"; exit 1; }
+          [ "$(code -b jar2 localhost:8080/auth/journal)" = 403 ]            || { echo "journal accessible à un utilisateur"; exit 1; }
+          # Historique des caméras : relevé périodique en place (Frigate injoignable ici), point d'accès OK
+          [ "$(code -b jar localhost:8080/auth/history)" = 200 ]             || { echo "historique inaccessible"; exit 1; }
+          [ "$(code -b jar2 localhost:8080/auth/history)" = 403 ]            || { echo "historique accessible sans droit Système"; exit 1; }
+          # Floutage : service joignable via nginx, droits appliqués, moteur fonctionnel sur une vidéo de test
+          sleep 2
+          curl -s -b jar localhost:8080/blur/jobs | grep -q '"jobs"'          || { echo "floutage : service injoignable"; docker exec vigie-test ps aux; exit 1; }
+          [ "$(code -b jar2 localhost:8080/blur/jobs)" = 403 ]               || { echo "floutage : liste ouverte à un compte limité"; exit 1; }
+          [ "$(code -b jar -X POST -H 'Origin: https://pirate.example' -H 'Content-Type: application/json' -d '{"export":"x"}' localhost:8080/blur/jobs)" = 403 ] || { echo "floutage : requête d'un autre site acceptée"; exit 1; }
+          [ "$(code -b jar -X POST -H 'Content-Type: application/json' -d '{"export":"x"}' localhost:8080/blur/jobs)" = 502 ] || { echo "floutage : Frigate injoignable mal signalé"; exit 1; }
+          docker exec vigie-test sh -c 'for p in /proc/[0-9]*; do tr "\\0" " " < $p/cmdline 2>/dev/null | grep -q "blur/server.py" && stat -c %U $p; done' | grep -qx nginx || { echo "floutage : le service ne tourne pas sous l'utilisateur nginx"; exit 1; }
+          docker exec vigie-test ffmpeg -v error -f lavfi -i testsrc=size=640x360:rate=10 -t 3 -pix_fmt yuv420p /tmp/in.mp4
+          docker exec vigie-test python3 /opt/vigie/blur/blur.py /tmp/in.mp4 /tmp/out.mp4 | tee /tmp/blur.json
+          grep -q '"frames": 30' /tmp/blur.json                               || { echo "floutage : moteur KO"; exit 1; }
+          # Éditeur de floutage : montage enregistré et relu, droits, moteur (zones à la main, suivi)
+          [ "$(code -b jar -X PUT -H 'Content-Type: application/json' -d '{"zones":[{"id":"a","shape":"ellipse","t0":0,"t1":2,"keys":[{"t":0,"x":0.1,"y":0.1,"w":0.2,"h":0.2},{"t":2,"x":0.5,"y":0.5,"w":0.2,"h":0.2}]}]}' localhost:8080/blur/montages/export1)" = 200 ] || { echo "montage non enregistré"; exit 1; }
+          curl -s -b jar localhost:8080/blur/montages/export1 | grep -q '"ellipse"'  || { echo "montage non relu"; exit 1; }
+          [ "$(code -b jar2 localhost:8080/blur/montages/export1)" = 403 ]           || { echo "montage lisible par un compte limité"; exit 1; }
+          [ "$(code -b jar -X PUT -H 'Origin: https://pirate.example' -H 'Content-Type: application/json' -d '{"zones":[]}' localhost:8080/blur/montages/export1)" = 403 ] || { echo "montage modifiable depuis un autre site"; exit 1; }
+          [ "$(code -b jar -X POST -H 'Content-Type: application/json' -d '{"export":"x","t":0,"x":0.1,"y":0.1,"w":0.2,"h":0.2}' localhost:8080/blur/track)" = 502 ] || { echo "suivi : Frigate injoignable mal signalé"; exit 1; }
+          [ "$(code -b jar -X POST -H 'Content-Type: application/json' -d '{"export":"x"}' localhost:8080/blur/detect)" = 502 ] || { echo "propositions : Frigate injoignable mal signalé"; exit 1; }
+          docker exec vigie-test sh -c 'echo "{\"zones\":[{\"shape\":\"rect\",\"t0\":0,\"t1\":3,\"keys\":[{\"t\":0,\"x\":0.1,\"y\":0.1,\"w\":0.3,\"h\":0.3},{\"t\":3,\"x\":0.5,\"y\":0.5,\"w\":0.3,\"h\":0.3}]}]}" > /tmp/z.json'
+          docker exec vigie-test python3 /opt/vigie/blur/blur.py /tmp/in.mp4 /tmp/manual.mp4 --zones /tmp/z.json | grep -q '"frames": 30' || { echo "rendu des zones KO"; exit 1; }
+          docker exec vigie-test python3 /opt/vigie/blur/blur.py /tmp/in.mp4 --track 0,0.4,0.4,0.2,0.2 | grep -q '"keys"' || { echo "suivi KO"; exit 1; }
+          docker exec vigie-test python3 /opt/vigie/blur/blur.py /tmp/in.mp4 --detect /tmp/p.json >/dev/null && docker exec vigie-test grep -q '"zones"' /tmp/p.json || { echo "propositions KO"; exit 1; }
+          # Réglage de l'utilisation du processeur : administrateurs seulement
+          curl -s -b jar localhost:8080/blur/settings | grep -q '"cpu": "normal"'      || { echo "réglages : lecture KO"; exit 1; }
+          [ "$(code -b jar -X PUT -H 'Content-Type: application/json' -d '{"cpu":"max"}' localhost:8080/blur/settings)" = 200 ] || { echo "réglages : modification KO"; exit 1; }
+          curl -s -b jar localhost:8080/blur/settings | grep -q '"cpu": "max"'         || { echo "réglages : non enregistré"; exit 1; }
+          [ "$(code -b jar2 localhost:8080/blur/settings)" = 403 ]                      || { echo "réglages lisibles par un utilisateur"; exit 1; }
+          # Téléchargement d'une version floutée (avec ?dl=1) : vidéo servie en pièce jointe, pas une erreur JSON
+          docker exec vigie-test sh -c 'cp /tmp/out.mp4 /config/floutes/entree_20260101_000000_test.mp4 && chown nginx /config/floutes/entree_20260101_000000_test.mp4'
+          H=$(curl -s -D - -o /dev/null -b jar 'localhost:8080/blur/files/entree_20260101_000000_test.mp4?dl=1')
+          echo "$H" | grep -qi '^content-type: video/mp4'                    || { echo "téléchargement flouté : pas une vidéo : $H"; exit 1; }
+          echo "$H" | grep -qi '^content-disposition: attachment'             || { echo "téléchargement flouté : pas en pièce jointe"; exit 1; }
+          docker exec vigie-test vigie-passwd --list
+          echo 'nouveau-motdepasse' | docker exec -i vigie-test vigie-passwd test
+          [ "$(code -b jar localhost:8080/api/config)" = 401 ] || { echo "session non invalidée"; exit 1; }
+          echo "Tous les tests de connexion sont passés."
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/vigie
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}
+            type=sha,format=short
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: VIGIE_VERSION=${{ steps.meta.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

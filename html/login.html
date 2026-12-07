@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1114">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vigie">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="robots" content="noindex">
+<title>Connexion — Vigie</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#0E1114;color:#E6EAEE;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:100%;max-width:380px;display:flex;flex-direction:column;gap:22px}
+.brand{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700}
+.card{background:#13181C;border:1px solid #1F252B;border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font-size:18px}
+label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#C9D1D9}
+input[type=text],input[type=password]{min-height:46px;font-size:16px!important;padding:0 14px;border-radius:10px;border:1px solid #2E363E;background:#0E1114;color:#E6EAEE;font:inherit;font-size:15px}
+input:focus-visible,button:focus-visible{outline:2px solid #F5A524;outline-offset:2px}
+.row{flex-direction:row;align-items:center;gap:10px;color:#C9D1D9}
+.row input{width:18px;height:18px;accent-color:#F5A524}
+button{min-height:46px;border:0;border-radius:10px;background:#F5A524;color:#0E1114;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+.msg{margin:0;padding:10px 12px;border-radius:8px;font-size:13px;line-height:1.45}
+.msg.err{background:#3A1E1E;color:#FFB3B3}
+.msg.ok{background:#1A2A22;color:#9FE3BF}
+.msg.info{background:#1A2026;color:#C9D1D9}
+.msg code{background:#0E1114;padding:1px 5px;border-radius:4px}
+.foot{font-size:12px;color:#8A949E;text-align:center}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#F5A524" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>Vigie</div>
+  <form class="card" method="post" action="/auth/login" id="f">
+    <h1>Connexion</h1>
+    <p class="msg err" id="eBad" role="alert" hidden>Identifiant ou mot de passe incorrect.</p>
+    <p class="msg err" id="eLink" role="alert" hidden></p>
+    <p class="msg err" id="eRate" role="alert" hidden>Trop de tentatives. Patiente une minute avant de réessayer.</p>
+    <p class="msg ok" id="eOut" hidden>Tu es déconnecté.</p>
+    <p class="msg info" id="eNone" hidden>Aucun compte n'est encore créé. Dans Unraid, ouvre la <b>console</b> du conteneur Vigie et tape <code>vigie-passwd ton_nom</code>, puis recharge cette page.</p>
+    <label>Identifiant<input type="text" name="user" id="user" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64"></label>
+    <label>Mot de passe<input type="password" name="password" autocomplete="current-password" required maxlength="256"></label>
+    <label class="row"><input type="checkbox" name="remember" value="1"> Se souvenir de moi (30 jours)</label>
+    <input type="hidden" name="next" value="/">
+    <button type="submit" id="go">Se connecter</button>
+  </form>
+  <p class="foot">Interface alternative pour Frigate</p>
+</main>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  if (q.get('e') === '1') document.getElementById('eBad').hidden = false;
+  if (q.get('e') === '2' || q.get('e') === '3') {
+    var el = document.getElementById('eLink'); el.hidden = false;
+    el.textContent = q.get('e') === '3' ? 'Ce lien d\u2019accès a expiré. Demande-en un nouveau.' : 'Ce lien d\u2019accès n\u2019est pas valide ou a été retiré.';
+  }
+  if (q.get('out') === '1') document.getElementById('eOut').hidden = false;
+  fetch('/auth/me', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+    if (d.user || d.auth === false) location.replace('/');
+  }).catch(function () {});
+  fetch('/auth/status', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+    if (!d.accounts) document.getElementById('eNone').hidden = false;
+  }).catch(function () {});
+  var f = document.getElementById('f');
+  f.addEventListener('submit', function (ev) {
+    // Envoi en JavaScript pour pouvoir afficher le message "trop de tentatives" (code 429)
+    if (!window.fetch) return;
+    ev.preventDefault();
+    var b = document.getElementById('go'); b.disabled = true;
+    ['eBad', 'eRate', 'eOut', 'eLink'].forEach(function (id) { document.getElementById(id).hidden = true; });
+    fetch('/auth/login', { method: 'POST', body: new URLSearchParams(new FormData(f)), redirect: 'follow', credentials: 'same-origin' })
+      .then(function (r) {
+        b.disabled = false;
+        if (r.status === 429) { document.getElementById('eRate').hidden = false; return; }
+        if (r.redirected && r.url.indexOf('/login.html') === -1) { location.replace('/'); return; }
+        document.getElementById('eBad').hidden = false;
+        f.password.value = ''; f.password.focus();
+      })
+      .catch(function () { b.disabled = false; document.getElementById('eBad').hidden = false; });
+  });
+  document.getElementById('user').focus();
+})();
+</script>
+</body>
+</html>

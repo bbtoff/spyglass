@@ -1,0 +1,73 @@
+#!/bin/sh
+# Gestion des comptes Vigie (mots de passe hachés PBKDF2-SHA256 dans /config/users.conf)
+#
+#   vigie-passwd <nom> [--role admin|user]
+#                                 crée le compte (admin par défaut) ou change son mot de passe
+#   vigie-passwd --delete <nom>   supprime le compte
+#   vigie-passwd --list           liste les comptes
+#
+# Sans terminal (script), le mot de passe est lu sur l'entrée standard.
+set -e
+USERS=/config/users.conf
+ITER=210000
+
+usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+valid_name() { printf '%s' "$1" | grep -Eq '^[A-Za-z0-9._-]{1,64}$'; }
+
+touch "$USERS"
+chown root:nginx "$USERS" 2>/dev/null || true
+chmod 660 "$USERS"
+
+remove_user() {
+  tmp="$USERS.tmp.$$"
+  grep -v "^$1:" "$USERS" > "$tmp" || true
+  cat "$tmp" > "$USERS"; rm -f "$tmp"
+}
+
+case "${1:-}" in
+  ""|-h|--help) usage ;;
+  --list)
+    n=$(grep -c '^[A-Za-z0-9._-]*:pbkdf2' "$USERS" || true)
+    echo "$n compte(s) :"; grep -v '^#' "$USERS" | grep -v '^$' | awk -F: '{ r = ($3 == "user") ? "utilisateur" : "administrateur"; print "  - " $1 " (" r ")" }'
+    exit 0 ;;
+  --delete)
+    name="${2:-}"; valid_name "$name" || { echo "Nom invalide." >&2; exit 1; }
+    grep -q "^$name:" "$USERS" || { echo "Le compte \"$name\" n'existe pas." >&2; exit 1; }
+    remove_user "$name"; echo "Compte \"$name\" supprimé (ses sessions sont fermées)."
+    exit 0 ;;
+esac
+
+name="$1"
+role=""
+if [ "${2:-}" = "--role" ]; then
+  case "${3:-}" in admin|user) role="$3" ;; *) echo "Rôle invalide : admin ou user." >&2; exit 1 ;; esac
+fi
+valid_name "$name" || { echo "Nom invalide : lettres, chiffres, . _ - (64 max)." >&2; exit 1; }
+
+if [ -t 0 ]; then
+  stty -echo
+  trap 'stty echo' EXIT INT TERM
+  printf 'Mot de passe pour %s : ' "$name"; IFS= read -r p1; echo
+  printf 'Confirme le mot de passe : '; IFS= read -r p2; echo
+  stty echo; trap - EXIT INT TERM
+  [ "$p1" = "$p2" ] || { echo "Les deux mots de passe sont différents." >&2; exit 1; }
+else
+  IFS= read -r p1 || true
+fi
+[ "${#p1}" -ge 8 ] || { echo "Mot de passe trop court (8 caractères minimum)." >&2; exit 1; }
+
+salt=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
+hexpass=$(printf '%s' "$p1" | od -An -tx1 | tr -d ' \n')
+hash=$(openssl kdf -keylen 32 -kdfopt digest:SHA256 -kdfopt "hexpass:$hexpass" -kdfopt "hexsalt:$salt" -kdfopt "iter:$ITER" PBKDF2 | tr -d ':\n' | tr 'A-F' 'a-f')
+unset p1 p2 hexpass
+[ "${#hash}" -eq 64 ] || { echo "Erreur de calcul de l'empreinte." >&2; exit 1; }
+
+existed=0; grep -q "^$name:" "$USERS" && existed=1
+if [ -z "$role" ]; then
+  role=$(grep "^$name:" "$USERS" | head -1 | cut -d: -f3)
+  [ "$role" = "user" ] || role=admin
+fi
+remove_user "$name"
+printf '%s:pbkdf2-sha256$%s$%s$%s:%s\n' "$name" "$ITER" "$salt" "$hash" "$role" >> "$USERS"
+if [ "$existed" = 1 ]; then echo "Mot de passe de \"$name\" changé (ses anciennes sessions sont fermées)."
+else echo "Compte \"$name\" créé."; fi

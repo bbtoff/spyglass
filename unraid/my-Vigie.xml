@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>Vigie</Name>
+  <Repository>ghcr.io/bbtoff/vigie:latest</Repository>
+  <Registry>https://github.com/bbtoff/vigie/pkgs/container/vigie</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support/>
+  <Project>https://github.com/bbtoff/vigie</Project>
+  <Overview>Interface alternative pour Frigate NVR : grille de caméras personnalisable, vues enregistrées, détections en direct. Page de connexion, comptes hachés dans /config (commande vigie-passwd).</Overview>
+  <Category>Security: HomeAutomation:</Category>
+  <WebUI>http://[IP]:[PORT:80]/</WebUI>
+  <TemplateURL/>
+  <Icon>https://raw.githubusercontent.com/yayitazale/unraid-templates/main/frigate.png</Icon>
+  <ExtraParams/>
+  <PostArgs/>
+  <CPUset/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires/>
+  <Config Name="Port web" Target="80" Default="8097" Mode="tcp" Description="Port de l'interface Vigie" Type="Port" Display="always" Required="true" Mask="false">8097</Config>
+  <Config Name="Configuration" Target="/config" Default="/mnt/user/appdata/vigie" Mode="rw" Description="Comptes (mots de passe hachés) et clé de session" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/vigie</Config>
+  <Config Name="FRIGATE_URL" Target="FRIGATE_URL" Default="http://192.168.0.2:5000" Mode="" Description="Adresse de l'API Frigate (port 5000, sans authentification)" Type="Variable" Display="always" Required="true" Mask="false">http://192.168.0.2:5000</Config>
+  <Config Name="VIGIE_USER" Target="VIGIE_USER" Default="" Mode="" Description="Optionnel : crée ce compte au premier démarrage (sinon : console du conteneur, vigie-passwd nom)" Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="VIGIE_PASSWORD" Target="VIGIE_PASSWORD" Default="" Mode="" Description="Optionnel : mot de passe du compte ci-dessus, haché au démarrage. Vide-le ensuite." Type="Variable" Display="always" Required="false" Mask="true"></Config>
+  <Config Name="VIGIE_TITLE" Target="VIGIE_TITLE" Default="" Mode="" Description="Nom affiché en haut du menu (vide = Vigie)" Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="VIGIE_BLUR" Target="VIGIE_BLUR" Default="on" Mode="" Description="off : désactive le floutage des exports (éditeur de floutage)" Type="Variable" Display="advanced" Required="false" Mask="false">on</Config>
+  <Config Name="TRUSTED_PROXIES" Target="TRUSTED_PROXIES" Default="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16" Mode="" Description="Reverse proxys dont on croit l'en-tête X-Forwarded-For (adresse réelle des visiteurs)" Type="Variable" Display="advanced" Required="false" Mask="false">10.0.0.0/8,172.16.0.0/12,192.168.0.0/16</Config>
+</Container>

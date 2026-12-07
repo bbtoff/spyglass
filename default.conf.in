@@ -1,0 +1,187 @@
+js_path /etc/vigie;
+js_import auth from auth.js;
+js_var $vigie_secret __SECRET__;
+js_var $vigie_auth __AUTH__;
+js_fetch_timeout 10s;
+__RESOLVER__
+
+# 10 tentatives de connexion par minute et par adresse IP
+limit_req_zone $binary_remote_addr zone=vigie_login:1m rate=10r/m;
+limit_req_zone $binary_remote_addr zone=vigie_admin:1m rate=60r/m;
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 80;
+    server_name _;
+    server_tokens off;
+    # Redirections relatives : le port publié (8097…) et le proxy éventuel sont conservés
+    absolute_redirect off;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    include /etc/vigie/headers.conf;
+
+    # Derrière un reverse proxy (Nginx Proxy Manager…) : vraie adresse IP du visiteur,
+    # pour la limite de tentatives et le journal. Proxys de confiance : TRUSTED_PROXIES.
+__REALIP__
+    real_ip_header X-Forwarded-For;
+    real_ip_recursive on;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok";
+    }
+
+    # --- authentification ---
+    location = /auth/check {
+        internal;
+        js_content auth.check;
+    }
+    location = /auth/session {
+        internal;
+        js_content auth.sessionCheck;
+    }
+    location = /auth/login {
+        limit_req zone=vigie_login burst=5 nodelay;
+        limit_req_status 429;
+        client_max_body_size 4k;
+        client_body_buffer_size 4k;
+        client_body_in_single_buffer on;
+        js_content auth.login;
+    }
+    location = /auth/users {
+        limit_req zone=vigie_admin burst=20 nodelay;
+        limit_req_status 429;
+        client_max_body_size 4k;
+        client_body_buffer_size 4k;
+        client_body_in_single_buffer on;
+        js_content auth.users;
+    }
+    location = /auth/guests {
+        limit_req zone=vigie_admin burst=20 nodelay;
+        limit_req_status 429;
+        client_max_body_size 4k;
+        client_body_buffer_size 4k;
+        client_body_in_single_buffer on;
+        js_content auth.guests;
+    }
+    # Lien d'accès temporaire : même limite que la connexion (jetons impossibles à deviner, mais on freine)
+    location ~ ^/g/[A-Za-z0-9_-]+$ {
+        limit_req zone=vigie_login burst=5 nodelay;
+        limit_req_status 429;
+        js_content auth.guestOpen;
+    }
+    location = /auth/journal { js_content auth.journalGet; }
+    location = /auth/history { js_content auth.history; }
+    # Relevé de l'état des caméras chaque minute (historique de la page Système)
+    location @vigie_periodic { js_periodic auth.sample interval=60s; }
+    location = /auth/logout { js_content auth.logout; }
+    location = /auth/me { js_content auth.me; }
+    location = /auth/status { js_content auth.status; }
+    location = /login.html { add_header Cache-Control "no-store"; include /etc/vigie/headers.conf; }
+
+    # Fichiers publics (installation sur l'écran d'accueil du téléphone)
+    location ~ ^/(manifest\.webmanifest|icon\.svg|icon-(180|192|512)\.png|favicon\.ico)$ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=86400";
+        include /etc/vigie/headers.conf;
+    }
+
+    location @login { return 302 /login.html; }
+
+    location / {
+        auth_request /auth/session;
+        error_page 401 = @login;
+        try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache";
+        include /etc/vigie/headers.conf;
+    }
+
+    # Réponses qui listent des caméras : filtrées selon les droits du compte
+    location ~ ^/api/(config|exports|stats|recordings/storage)$ {
+        auth_request /auth/check;
+        proxy_pass __FRIGATE_URL__;
+        proxy_http_version 1.1;
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
+        proxy_set_header Origin "";
+        proxy_set_header Accept-Encoding "";
+        js_header_filter auth.headerFilter;
+        js_body_filter auth.bodyFilter buffer_type=string;
+    }
+
+    location /api/ {
+        auth_request /auth/check;
+        proxy_pass __FRIGATE_URL__/api/;
+        proxy_http_version 1.1;
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
+        proxy_set_header Origin "";
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+        client_max_body_size 10m;
+    }
+
+    location /vod/ {
+        auth_request /auth/check;
+        proxy_pass __FRIGATE_URL__/vod/;
+        proxy_http_version 1.1;
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
+        proxy_set_header Origin "";
+        proxy_buffering off;
+        proxy_read_timeout 120s;
+    }
+
+    location /clips/ {
+        auth_request /auth/check;
+        proxy_pass __FRIGATE_URL__/clips/;
+        proxy_http_version 1.1;
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
+        proxy_set_header Origin "";
+    }
+
+    location /exports/ {
+        auth_request /auth/check;
+        proxy_pass __FRIGATE_URL__/exports/;
+        proxy_http_version 1.1;
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
+        proxy_set_header Origin "";
+        proxy_buffering off;
+    }
+
+    # Floutage des visages et des plaques (service local du conteneur)
+    location /blur/ {
+        auth_request /auth/check;
+        proxy_pass http://127.0.0.1:8099/;
+        proxy_http_version 1.1;
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
+        proxy_set_header Origin "";
+        proxy_buffering off;
+        proxy_read_timeout 150s;
+        client_max_body_size 1m;
+    }
+
+    location /live/ {
+        auth_request /auth/check;
+        proxy_pass __FRIGATE_URL__/live/;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
+        proxy_set_header Origin "";
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+        proxy_send_timeout 1h;
+    }
+}
