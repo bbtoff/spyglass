@@ -101,6 +101,7 @@ main{position:relative}
 .full{position:fixed;inset:0;z-index:50;background:#000;display:none}
 .full.on{display:block}
 .full .stage video,.full .stage img{object-fit:contain}
+#grid.solo .stage video,#grid.solo .stage img{object-fit:contain}
 .full .top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:12px;padding:12px 16px;background:rgba(14,17,20,.7);z-index:2}
 .full .top .btn{margin-left:auto}
 .fbar{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(14,17,20,.78);display:flex;flex-direction:column;gap:8px;transition:opacity .3s,transform .3s}
@@ -859,8 +860,12 @@ function makeTile(id) {
   t.wake = autoHide(el);
   return t;
 }
+// Une seule caméra affichée (accès invité, vue réduite à une caméra) : elle prend toute la largeur
+// et toute la hauteur disponible, image entière (sans rognage)
+const isSolo = () => { const v = view(); return !editing && !MQ.matches && cams.filter((id) => !v.hidden.includes(id)).length === 1; };
 function styleTile(id) {
   const v = view(), t = tiles[id], [w, h] = v.spans[id], cw = Math.min(w, v.cols);
+  if (isSolo()) { t.el.style.gridColumn = '1 / -1'; t.el.style.gridRow = 'span 1'; t.el.style.order = 0; t.el.querySelector('.dims').textContent = ''; return; }
   t.el.style.gridColumn = 'span ' + cw; t.el.style.gridRow = 'span ' + h; t.el.style.order = v.order.indexOf(id);
   t.el.querySelector('.dims').textContent = cw + '×' + h;
 }
@@ -871,6 +876,12 @@ function measure() {
   colW = (w - GAP * (v.cols - 1)) / v.cols; rowH = colW * 9 / 16;
   grid.style.gridTemplateColumns = 'repeat(' + v.cols + ', minmax(0, 1fr))';
   grid.style.gridAutoRows = rowH.toFixed(2) + 'px';
+  const solo = isSolo(); grid.classList.toggle('solo', solo);
+  if (solo) {
+    const top = grid.getBoundingClientRect().top + (document.scrollingElement ? document.scrollingElement.scrollTop : 0);
+    rowH = Math.max(200, Math.min(w * 9 / 16, window.innerHeight - top - 16));
+    grid.style.gridAutoRows = rowH.toFixed(2) + 'px'; grid.style.backgroundSize = ''; return;
+  }
   // Écran plus haut que la disposition (tablette en portrait…) : étirer les rangées pour remplir
   // la hauteur disponible au lieu de laisser les caméras en haut (2,2× au plus)
   if (!MQ.matches && !editing) {
