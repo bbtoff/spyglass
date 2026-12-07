@@ -51,6 +51,16 @@ a.btn{color:inherit;text-decoration:none}
 .help input{min-height:36px;padding:0 10px;border-radius:8px;border:1px solid #3A434C;background:var(--bg);width:160px}
 .chip{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #3A434C;background:var(--bg);font-size:12px;font-weight:600;cursor:pointer}
 #grid{display:grid;gap:8px;grid-auto-flow:dense}
+#editBar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:25;display:none;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:rgba(14,17,20,.94);backdrop-filter:blur(6px);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.5);flex-direction:column;align-items:stretch;max-width:calc(100vw - 40px)}
+.app.r-live.editing #editBar{display:flex}
+#editBar .ebRow{display:flex;gap:10px;align-items:center;white-space:nowrap;justify-content:center}
+#editBar .help{margin:0}
+#editBar.min .help,#editBar.min .ebRow>:not(.ebTog){display:none!important}
+#editBar .ebTog{background:none;border:0;color:var(--muted);cursor:pointer;padding:6px;display:flex}
+#editBar.min .ebTog svg{transform:rotate(180deg)}
+#screenLine{position:absolute;left:0;right:0;border-top:2px dashed var(--accent);pointer-events:none;z-index:4;display:none}
+#screenLine span{position:absolute;right:8px;top:4px;font-size:12px;color:var(--accent);background:rgba(14,17,20,.85);padding:2px 8px;border-radius:6px}
+.app.r-live.editing #screenLine{display:block}
 .editing #grid{background-image:linear-gradient(to right,#1A2026 1px,transparent 1px),linear-gradient(#1A2026 1px,transparent 1px)}
 .tile{position:relative;overflow:hidden;border-radius:10px;background:#161B20;border:1px solid var(--line)}
 .tile{touch-action:pan-x pan-y}
@@ -77,9 +87,9 @@ a.btn{color:inherit;text-decoration:none}
 .editing .tile.idle .bar{opacity:1;transform:none;pointer-events:auto}
 .full.idle{cursor:none}
 main{position:relative}
-.app.r-live:not(.editing) main{padding-top:10px}
-.app.r-live:not(.editing) header{position:absolute;left:12px;right:12px;top:8px;z-index:20;padding:8px 10px;border-radius:12px;background:rgba(14,17,20,.9);backdrop-filter:blur(6px);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.4);transition:opacity .25s,transform .25s}
-.app.r-live.hdr-idle:not(.editing) header{opacity:0;transform:translateY(-130%);pointer-events:none}
+.app.r-live main{padding-top:10px}
+.app.r-live header{position:absolute;left:12px;right:12px;top:8px;z-index:20;padding:8px 10px;border-radius:12px;background:rgba(14,17,20,.9);backdrop-filter:blur(6px);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.4);transition:opacity .25s,transform .25s}
+.app.r-live.hdr-idle header{opacity:0;transform:translateY(-130%);pointer-events:none}
 .tile.alert{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .bar{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:6px 8px;background:rgba(14,17,20,.72);font-size:13px;font-weight:600;z-index:2;min-width:0}
 .dot{width:8px;height:8px;border-radius:50%;background:#5A646E;flex:none}
@@ -393,6 +403,14 @@ a[data-route][hidden]{display:none!important}
     </div>
 
     <section id="grid" aria-label="Grille de caméras"></section>
+    <div id="screenLine" aria-hidden="true"><span>Bas de l’écran en plein écran</span></div>
+    <div id="editBar" role="toolbar" aria-label="Modifier la disposition">
+      <div class="ebRow">
+      <button class="ebTog" id="ebTog" title="Replier / déplier la barre" aria-label="Replier la barre"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button class="btn" id="ebFs" title="Disposer dans les conditions réelles (touche F)">Plein écran</button>
+      <button class="btn primary" id="ebDone">Terminer</button>
+      </div>
+    </div>
     </div>
 
     <div class="view" id="v-events" hidden>
@@ -914,6 +932,19 @@ function measure() {
     grid.style.gridAutoRows = rowH.toFixed(2) + 'px'; grid.style.backgroundSize = ''; return;
   }
   grid.style.backgroundSize = (colW + GAP).toFixed(2) + 'px ' + (rowH + GAP).toFixed(2) + 'px';
+  placeScreenLine();
+}
+// Où s'arrêtera l'écran en plein écran : la grille y sera plus large (toute la largeur de l'écran),
+// donc tout grandit dans le même rapport ; on ramène le bas de l'écran à l'échelle d'aujourd'hui
+function placeScreenLine() {
+  const ln = $('#screenLine'); if (!ln || !editing || MQ.matches) return;
+  const fs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const mainR = grid.parentElement.getBoundingClientRect(), gr = grid.getBoundingClientRect();
+  const sy = document.scrollingElement ? document.scrollingElement.scrollTop : 0;
+  const gw = grid.clientWidth || 1, gwFs = fs ? gw : gw + Math.max(0, screen.width - window.innerWidth);
+  const top = gr.top + sy, H = fs ? window.innerHeight : screen.height;
+  ln.style.top = (gr.top - mainR.top + (H - top) * gw / gwFs).toFixed(0) + 'px';
+  ln.querySelector('span').textContent = fs ? 'Bas de l’écran' : 'Bas de l’écran en plein écran';
 }
 function layout() {
   const v = view();
@@ -2727,6 +2758,11 @@ async function boot() {
       });
     }
   }
+  { const eb = $('#editBar'), row = eb.querySelector('.ebRow'); eb.insertBefore(document.querySelector('#v-live .help'), row); ['cols', 'resetBtn', 'fitBtn'].forEach((id) => row.insertBefore($('#' + id), $('#ebFs'))); }
+  $('#ebDone').onclick = () => setEditing(false);
+  $('#ebFs').onclick = () => $('#fsBtn').click();
+  $('#ebFs').hidden = $('#fsBtn').hidden;
+  $('#ebTog').onclick = () => { const m = $('#editBar').classList.toggle('min'); $('#ebTog').setAttribute('aria-label', m ? 'Déplier la barre' : 'Replier la barre'); };
   $('#fillBtn').onclick = () => { S.fill = !S.fill; save(); layout(); };
   $('#fitBtn').onclick = () => { fitView(view()); save(); layout(); };
   cams.forEach((id) => { tiles[id] = makeTile(id); grid.appendChild(tiles[id].el); });
