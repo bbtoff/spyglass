@@ -828,18 +828,28 @@ function autoHide(el) {
 }
 
 // Menu du haut : masqué au repos, réapparaît quand la souris s'approche du haut de l'écran.
-// En mode « Modifier la disposition », il reste affiché.
+// En mode « Modifier la disposition », il reste caché (ses outils sont dans la barre du bas)
+// pour laisser libres les poignées des tuiles du haut. Hors modification, il faut rester un instant
+// près du haut (ou toucher le bord) : passer dessus en allant vers une tuile ne le fait plus surgir.
+let headerHide = () => {}, headerShow = () => {};
 function headerAutoHide() {
   const hdr = $('header'), main = $('main');
   let timer = null;
   const hide = () => { if (!hdr.matches(':hover') && !hdr.contains(document.activeElement)) app.classList.add('hdr-idle'); else show(); };
   const show = (ms) => { app.classList.remove('hdr-idle'); clearTimeout(timer); timer = setTimeout(hide, ms || IDLE_MS); };
   const nearTop = (e) => { const r = main.getBoundingClientRect(); return e.clientX >= r.left && e.clientY - r.top < 64; };
-  document.addEventListener('pointermove', (e) => { if (nearTop(e)) show(); }, { passive: true });
-  document.addEventListener('pointerdown', (e) => { if (nearTop(e)) show(); }, { passive: true });
-  hdr.addEventListener('pointerenter', () => { app.classList.remove('hdr-idle'); clearTimeout(timer); });
-  hdr.addEventListener('pointerleave', () => show(1200));
-  hdr.addEventListener('focusin', () => show());
+  let dwell = null;
+  document.addEventListener('pointermove', (e) => {
+    if (editing || !app.classList.contains('hdr-idle')) { if (!editing && nearTop(e)) show(); clearTimeout(dwell); dwell = null; return; }
+    if (!nearTop(e)) { clearTimeout(dwell); dwell = null; return; }
+    if (e.clientY < 12) { clearTimeout(dwell); dwell = null; show(); return; }
+    if (!dwell) dwell = setTimeout(() => { dwell = null; show(); }, 450);
+  }, { passive: true });
+  hdr.addEventListener('pointerenter', () => { if (editing) return; app.classList.remove('hdr-idle'); clearTimeout(timer); });
+  hdr.addEventListener('pointerleave', () => { if (!editing) show(1200); });
+  hdr.addEventListener('focusin', () => { if (!editing) show(); });
+  headerHide = () => { clearTimeout(timer); clearTimeout(dwell); dwell = null; app.classList.add('hdr-idle'); };
+  headerShow = () => show();
   show();
 }
 
@@ -1000,6 +1010,7 @@ function renderHidden() {
 }
 function setEditing(on) {
   editing = on; app.classList.toggle('editing', on);
+  if (on) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); headerHide(); } else headerShow();
   const b = $('#editBtn'); b.setAttribute('aria-pressed', String(on)); b.classList.toggle('primary', on);
   b.querySelector('span').textContent = on ? 'Terminer' : 'Modifier la disposition';
   layout();
