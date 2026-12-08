@@ -29,6 +29,7 @@
 - [x] Documentation : présentation (README) et installation / configuration (docs/INSTALLATION.md)
 - [x] Direct : format de chaque caméra respecté, bouton « Remplir », plein écran (touche F),
   modification de la disposition sans décalage, grille jusqu'à 48 colonnes
+- [x] Placement libre des tuiles : glisser n'importe où, redimensionner par tous les bords, modèles, « Tasser »
 
 ## Idées
 
