@@ -1,4 +1,4 @@
-// Vigie — authentification et droits (module njs chargé par nginx)
+// Spyglass — authentification et droits (module njs chargé par nginx)
 //
 // Comptes : /config/users.conf, une ligne par compte :
 //   nom:pbkdf2-sha256$<itérations>$<sel hex>$<empreinte hex>[:rôle]
@@ -24,7 +24,7 @@ const FRIGATE_URL_FILE = '/etc/vigie/frigate-url';
 const GUEST_FEATURES = ['live', 'events', 'recordings'];
 const COOKIE = 'vigie_session';
 const NAME_RE = /^[A-Za-z0-9._-]{1,64}$/;
-const FEATURES = ['live', 'events', 'recordings', 'explore', 'exports', 'export_manage', 'system'];
+const FEATURES = ['live', 'events', 'recordings', 'explore', 'exports', 'export_manage', 'system', 'control'];
 const DEFAULT_USER_FEATURES = ['live', 'events', 'recordings', 'explore', 'exports'];
 // Empreinte factice : on calcule quand même un PBKDF2 pour un compte inconnu (temps constant)
 const DUMMY = { iter: 210000, salt: '00112233445566778899aabbccddeeff', hash: '0'.repeat(64) };
@@ -45,7 +45,7 @@ function readUsers() {
   return users;
 }
 function writeUsers(users) {
-  const head = '# Comptes Vigie : nom:pbkdf2-sha256$itérations$sel$empreinte:rôle (géré par l’interface et vigie-passwd)\n';
+  const head = '# Comptes Spyglass : nom:pbkdf2-sha256$itérations$sel$empreinte:rôle (géré par l’interface et vigie-passwd)\n';
   const body = Object.keys(users).sort().map((n) => {
     const u = users[n];
     return n + ':pbkdf2-sha256$' + u.iter + '$' + u.salt + '$' + u.hash + ':' + u.role;
@@ -176,7 +176,27 @@ function allowedRequest(r, rights) {
     return list.length > 0 && list.every(camOk);
   };
   const playback = has('events') || has('recordings') || has('explore');
+  const guest = !!rights.guest, account = !guest;
+  // flux go2rtc : son nom commence par celui de la caméra (« entree », « entree_sub »…)
+  const streamOk = (st) => /^[A-Za-z0-9_-]{1,64}$/.test(st) && (!restricted || rights.cameras.some((c) => st === c || st.indexOf(c + '_') === 0));
   let m;
+
+  // Service Spyglass (dispositions, notifications, maison, caméras motorisées, sauvegarde)
+  if (path.indexOf('/vigie/') === 0) {
+    const notif = account && (has('events') || has('live'));
+    if (path === '/vigie/layouts') return account && (method === 'GET' || method === 'PUT');
+    if (path === '/vigie/push/key') return notif && method === 'GET';
+    if (path === '/vigie/push/subscribe') return notif && (method === 'POST' || method === 'DELETE');
+    if (path === '/vigie/push/prefs') return notif && (method === 'GET' || method === 'PUT');
+    if (path === '/vigie/push/test') return notif && method === 'POST';
+    if (path === '/vigie/presence') return method === 'GET' || (method === 'PUT' && rights.admin);
+    if (path === '/vigie/presence/options') return method === 'PUT' && rights.admin;
+    if (path === '/vigie/presence/token') return (method === 'GET' || method === 'POST') && rights.admin;
+    if ((m = path.match(/^\/vigie\/ptz\/([A-Za-z0-9_-]+)$/))) return method === 'POST' && has('control') && camOk(m[1]);
+    if (path === '/vigie/backup') return method === 'GET' && rights.admin;
+    if (path === '/vigie/restore') return method === 'POST' && rights.admin;
+    return false;
+  }
 
   if (method === 'GET' || method === 'HEAD') {
     if (path === '/api/version' || path === '/api/config' || path === '/api/stats') return true;   // réponses filtrées
@@ -184,6 +204,10 @@ function allowedRequest(r, rights) {
     if (path === '/api/events') return (has('explore') || has('live') || has('events')) && camsParamOk();
     if (path.match(/^\/api\/events\/[A-Za-z0-9._-]+\/(thumbnail\.webp|snapshot\.jpg|clip\.mp4)$/)) return has('explore') || has('events');
     if (path === '/api/review' || path === '/api/review/summary') return has('events') && camsParamOk();
+    if (path === '/api/events/search') return (has('explore') || has('events')) && camsParamOk();
+    if ((m = path.match(/^\/api\/([A-Za-z0-9_-]+)\/ptz\/info$/))) return has('live') && camOk(m[1]);
+    if ((m = path.match(/^\/api\/go2rtc\/streams\/([A-Za-z0-9_-]+)$/))) return has('live') && streamOk(m[1]);
+    if (path === '/live/webrtc/api/ws') return has('control') && streamOk(String(query.src || ''));
     if (path === '/api/exports') return has('exports');
     if ((m = path.match(/^\/api\/([A-Za-z0-9_-]+)\/latest\.(webp|jpg)$/))) return has('live') && camOk(m[1]);
     if ((m = path.match(/^\/api\/([A-Za-z0-9_-]+)\/recordings$/))) return has('recordings') && camOk(m[1]);
@@ -236,7 +260,15 @@ function check(r) {
   if (!sameOrigin(r)) { r.return(403); return; }
   // Administrateurs compris : seules les fonctions de Frigate utilisées par l'interface sont relayées
   // (pas de modification de configuration, de redémarrage, etc. depuis Internet)
-  r.return(allowedRequest(r, rightsOf(s.name, s.role)) ? 204 : 403);
+  const rights = rightsOf(s.name, s.role);
+  rights.guest = s.role === 'guest';
+  if (!allowedRequest(r, rights)) { r.return(403); return; }
+  // Identité transmise au service local de Spyglass (nginx remplace toujours ces en-têtes)
+  r.headersOut['X-Vigie-User'] = s.name;
+  r.headersOut['X-Vigie-Role'] = s.role || 'user';
+  r.headersOut['X-Vigie-Cams'] = rights.cameras.join(',');
+  r.headersOut['X-Vigie-Features'] = rights.features.join(',');
+  r.return(204);
 }
 
 // auth_request des pages de l'interface : une session valide suffit

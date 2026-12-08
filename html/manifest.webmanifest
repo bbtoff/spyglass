@@ -1,6 +1,6 @@
 {
-  "name": "Vigie",
-  "short_name": "Vigie",
+  "name": "Spyglass",
+  "short_name": "Spyglass",
   "description": "Interface alternative pour Frigate",
   "lang": "fr",
   "start_url": "/",

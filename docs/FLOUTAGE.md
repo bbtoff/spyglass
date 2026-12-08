@@ -1,14 +1,14 @@
 # Flouter un export avec l'éditeur
 
 L'éditeur de floutage masque les visages, les plaques ou toute autre zone d'un export avant de le partager.
-On l'ouvre depuis **Exports → un export → Flouter…**. La vidéo d'origine n'est jamais modifiée : Vigie crée une
+On l'ouvre depuis **Exports → un export → Flouter…**. La vidéo d'origine n'est jamais modifiée : Spyglass crée une
 copie floutée, sans le son, que l'on retrouve dans **Exports → Versions floutées**.
 
 ![Éditeur de floutage](editor.png)
 
 ## En bref
 
-1. **Proposer automatiquement** (facultatif) : Vigie propose des zones pour les têtes, les visages et les plaques.
+1. **Proposer automatiquement** (facultatif) : Spyglass propose des zones pour les têtes, les visages et les plaques.
 2. **Vérifier** : on supprime les fausses propositions, on ajuste les autres, on ajoute celles qui manquent.
 3. **Suivre** les zones qui bougent avec **Suivre la zone**.
 4. **Créer la vidéo floutée**, puis la regarder avant de la diffuser.

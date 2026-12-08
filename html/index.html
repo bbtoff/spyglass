@@ -7,11 +7,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Vigie">
+<meta name="apple-mobile-web-app-title" content="Spyglass">
 <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-180.png">
-<title>Vigie — Frigate</title>
+<title>Spyglass for Frigate</title>
 <script src="config.js"></script>
 <script src="hls.min.js"></script>
 <style>
@@ -21,8 +21,14 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui
 button,input{font:inherit;color:inherit}
 .app{display:flex;min-height:100vh}
 nav:not(.tabbar){width:220px;flex:none;border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:24px}
-.app.nonav nav:not(.tabbar){display:none}
+.app.nonav nav:not(.tabbar),.app.kiosk nav:not(.tabbar){display:none}
+.app.kiosk header,.app.kiosk #editBar,.app.kiosk .tabbar{display:none!important}
+.app.kiosk main{padding-top:10px}
+#homeBtn{background:none;border:0;color:inherit;font:inherit;padding:0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+#homeBtn.away{color:var(--accent)}
+.code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:#0E1114;border:1px solid var(--line);border-radius:8px;padding:10px 12px;white-space:pre;overflow:auto;margin:0;color:#C9D1D9}
 .brand{display:flex;gap:10px;align-items:center;padding:0 8px;min-height:44px;font-weight:700;font-size:17px}
+.bname small{display:block;font-size:11px;font-weight:500;color:var(--muted);letter-spacing:.02em}
 nav .links{display:flex;flex-direction:column;gap:4px}
 nav:not(.tabbar) a{display:flex;gap:12px;align-items:center;padding:11px 12px;border-radius:8px;color:#C9D1D9;text-decoration:none;font-size:14px;font-weight:500}
 nav:not(.tabbar) a.on{background:#1A2026;color:#fff;font-weight:600}
@@ -64,6 +70,27 @@ a.btn{color:inherit;text-decoration:none}
 #screenLine{position:absolute;left:0;right:0;border-top:2px dashed var(--accent);pointer-events:none;z-index:4;display:none}
 #screenLine span{position:absolute;right:8px;top:4px;font-size:12px;color:var(--accent);background:rgba(14,17,20,.85);padding:2px 8px;border-radius:6px}
 .app.r-live.editing #screenLine{display:block}
+.search{display:flex;align-items:center;gap:10px;background:#12171C;border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 14px;color:var(--muted)}
+.search:focus-within{border-color:var(--accent)}
+.btn[hidden]{display:none!important}
+.ptz{position:absolute;right:16px;bottom:150px;z-index:4;display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:4px;padding:8px;border-radius:14px;background:rgba(14,17,20,.72);backdrop-filter:blur(6px);transition:opacity .2s}
+.full.idle .ptz{opacity:.25}
+.ptz[hidden],.ptz [hidden]{display:none!important}
+.ptz button{border:0;border-radius:10px;background:#2E363E;color:#E6EAEE;font-size:18px;cursor:pointer;touch-action:none;user-select:none}
+.ptz button:active,.ptz button.on{background:var(--accent);color:#16120A}
+.ptz .zr{grid-column:1/-1;display:flex;gap:4px}.ptz .zr button{flex:1;height:36px}
+.ptz select{grid-column:1/-1;background:#2E363E;color:#E6EAEE;border:0;border-radius:8px;padding:6px;font:inherit;font-size:12px}
+.ptz.big{grid-template-rows:repeat(3,44px) auto auto}
+#fTalk.on{background:#D64545;color:#fff;border-color:#D64545}
+.hgroup{grid-column:1/-1;margin:10px 0 0;font-size:14px;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);padding-bottom:6px}
+.nsum{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-end}
+.nsum .big{font-size:26px;font-weight:700;line-height:1}
+.nsum .lab{font-size:12px;color:var(--muted)}
+.nhist{display:flex;gap:4px;align-items:flex-end;height:54px;margin-left:auto}
+.nhist div{width:22px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted)}
+.nhist i{display:block;width:100%;background:#3A6EA5;border-radius:3px 3px 0 0;min-height:2px}
+.nhist i.al{background:var(--accent)}
+.search input{flex:1;min-width:0;background:none;border:0;color:var(--text,#E6EDF3);font:inherit;font-size:15px;padding:8px 0;outline:none}
 .editing #grid{background-image:linear-gradient(to right,#1A2026 1px,transparent 1px),linear-gradient(#1A2026 1px,transparent 1px)}
 .tile{position:relative;overflow:hidden;border-radius:10px;background:#161B20;border:1px solid var(--line)}
 .tile{touch-action:pan-x pan-y}
@@ -168,6 +195,9 @@ nav:not(.tabbar) a.ext{margin-top:12px;color:var(--muted);font-size:13px}
 .recvideo{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:16/9;max-height:62vh}
 .recvideo video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .recgrid{display:grid;grid-template-columns:1fr;gap:6px}
+.recvideo video{transform-origin:0 0}
+.recvideo.zoomed{cursor:grab}.recvideo.panning{cursor:grabbing}
+.rzl{position:absolute;right:8px;top:8px;z-index:3;height:26px;padding:0 9px;border-radius:6px;border:0;background:rgba(14,17,20,.8);color:var(--accent);font:600 12px/26px inherit;cursor:pointer}
 #rotSec{min-height:36px;border:0;background:transparent;color:var(--text);font-size:12px;padding:0 4px}
 #rotSec[hidden]{display:none}
 .inl{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
@@ -352,7 +382,7 @@ a[data-route][hidden]{display:none!important}
 <body>
 <div class="app" id="app">
   <nav aria-label="Navigation principale">
-    <div class="brand"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F5A524" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>Vigie</div>
+    <div class="brand"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F5A524" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg><span class="bname">Spyglass<small> for Frigate</small></span></div>
     <div class="links">
       <a href="#live" data-route="live"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Direct</a>
       <a href="#events" data-route="events"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>Événements<span class="badge" id="evBadge" hidden></span></a>
@@ -364,7 +394,8 @@ a[data-route][hidden]{display:none!important}
     </div>
     <div class="whoami" id="whoami" hidden><span id="whoName"></span><a href="/auth/logout">Se déconnecter</a></div>
     <div class="status" aria-live="polite">
-      <div><span>Vigie</span><span id="stVigie" class="mono">…</span></div>
+      <div id="stHome" hidden><span>Maison</span><button id="homeBtn" class="mono" type="button">…</button></div>
+      <div><span>Spyglass</span><span id="stVigie" class="mono">…</span></div>
       <div><span>Frigate</span><span id="stVer" class="mono">…</span></div>
       <div><span>Détecteur</span><span id="stDet" class="mono">…</span></div>
       <div><span>Stockage</span><span id="stDisk" class="mono">…</span></div>
@@ -424,6 +455,7 @@ a[data-route][hidden]{display:none!important}
       <button class="ebTog" id="ebTog" title="Replier / déplier la barre" aria-label="Replier la barre"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       <select id="tplSel" aria-label="Appliquer un modèle de disposition"><option value="">Modèles…</option></select>
       <button class="btn" id="packBtn" title="Remonte les tuiles pour boucher les trous">Tasser</button>
+      <button class="btn" id="kioskBtn" title="Copie le lien qui ouvre cette vue en plein écran, sans menu (tablette au mur, télé)">Lien kiosque</button>
       <button class="btn" id="ebFs" title="Disposer dans les conditions réelles (touche F)">Plein écran</button>
       <button class="btn primary" id="ebDone">Terminer</button>
       </div>
@@ -433,6 +465,7 @@ a[data-route][hidden]{display:none!important}
     <div class="view" id="v-events" hidden>
       <div class="toolbar">
         <div class="daynav"><button class="btn icon" data-day="-1" aria-label="Jour précédent">‹</button><input type="date" id="evDay" aria-label="Jour"><button class="btn icon" data-day="1" aria-label="Jour suivant">›</button></div>
+        <button class="btn" id="evNight" aria-pressed="false" title="De 21 h au matin">Cette nuit</button>
         <select id="evCam" aria-label="Caméra"></select>
         <div class="seg" role="group" aria-label="Type" id="evSev">
           <button data-sev="alert">Alertes</button><button data-sev="detection">Détections</button><button data-sev="">Tout</button>
@@ -441,6 +474,7 @@ a[data-route][hidden]{display:none!important}
         <span class="muted" id="evCount"></span>
         <button class="btn" id="evAllSeen" style="margin-left:auto">Tout marquer comme vu</button>
       </div>
+      <section class="panel" id="evSum" hidden></section>
       <div class="cards" id="evList"></div>
       <p class="empty" id="evEmpty" hidden>Aucun événement pour ce choix.</p>
     </div>
@@ -488,6 +522,12 @@ a[data-route][hidden]{display:none!important}
     </div>
 
     <div class="view" id="v-explore" hidden>
+      <form class="search" id="exSearch" role="search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" id="exQ" maxlength="120" placeholder="Décris ce que tu cherches : « camion blanc », « personne avec un sac », « livreur »…" aria-label="Recherche par description">
+        <button class="btn primary" type="submit">Rechercher</button>
+      </form>
+      <p class="muted" id="exSearchInfo" hidden style="margin:-4px 0 0;font-size:13px"></p>
       <div class="toolbar">
         <select id="exCam" aria-label="Caméra"></select>
         <select id="exLabel" aria-label="Objet"></select>
@@ -532,6 +572,31 @@ a[data-route][hidden]{display:none!important}
         </form>
         <p class="note" id="acMineMsg" hidden></p>
       </section>
+      <section class="panel" id="nPanel" hidden>
+        <h2>Notifications sur cet appareil <span class="muted" id="nState"></span></h2>
+        <p class="muted" id="nHint" style="margin:0"></p>
+        <div class="formrow">
+          <button class="btn primary" id="nOn" type="button">Activer sur cet appareil</button>
+          <button class="btn" id="nTest" type="button" hidden>Envoyer un test</button>
+          <button class="btn" id="nOff" type="button" hidden>Désactiver</button>
+        </div>
+        <div id="nPrefs" hidden>
+          <div class="rights" id="nCams" style="margin-bottom:12px"></div>
+          <div class="formrow" style="flex-wrap:wrap">
+            <select id="nSev" aria-label="Quels événements"><option value="alert">Alertes seulement</option><option value="all">Alertes et détections</option></select>
+            <span class="muted">Heures</span>
+            <label class="inl">de <input type="time" id="nFrom" value="00:00" aria-label="À partir de"></label>
+            <label class="inl">à <input type="time" id="nTo" value="00:00" aria-label="Jusqu'à"></label>
+            <span class="muted" style="font-size:12px">(mêmes heures = toute la journée)</span>
+          </div>
+          <div class="formrow" style="flex-wrap:wrap">
+            <label class="check"><input type="checkbox" id="nAway"> Seulement quand la maison est en mode absent</label>
+            <label class="check"><input type="checkbox" id="nMorningOn"> Résumé de la nuit chaque matin à</label>
+            <input type="time" id="nMorning" value="07:30" aria-label="Heure du résumé">
+          </div>
+        </div>
+        <p class="note" id="nMsg" hidden></p>
+      </section>
       <div id="acAdmin" hidden>
         <section class="panel">
           <h2>Nouveau compte</h2>
@@ -551,7 +616,7 @@ a[data-route][hidden]{display:none!important}
         <div id="acList" class="acctlist"></div>
         <section class="panel" id="gPanel">
           <h2>Accès temporaires</h2>
-          <p class="muted" style="margin:0">Un lien à envoyer (voisin, famille pendant les vacances…) : il ouvre Vigie sans mot de passe,
+          <p class="muted" style="margin:0">Un lien à envoyer (voisin, famille pendant les vacances…) : il ouvre Spyglass sans mot de passe,
             avec les caméras choisies, jusqu'à la date d'expiration. Tu peux le retirer à tout moment.</p>
           <form id="gCreate" autocomplete="off">
             <div class="formrow">
@@ -582,15 +647,38 @@ a[data-route][hidden]{display:none!important}
       <div class="tablewrap"><table class="tbl" id="sysCams"></table></div>
       <section class="panel" id="setPanel" hidden>
         <h2>Réglages</h2>
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px" id="setCpuRow">
           <span>Floutage des exports — utilisation du processeur</span>
           <div class="seg" role="group" aria-label="Utilisation du processeur" id="setCpu">
             <button data-cpu="eco">Économe</button><button data-cpu="normal">Équilibré</button><button data-cpu="max">Maximum</button>
           </div>
           <span class="muted" id="setCpuInfo" style="font-size:13px"></span>
         </div>
+        <h3 style="margin:18px 0 8px;font-size:15px">Maison : absent / présent</h3>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
+          <div class="seg" role="group" aria-label="État de la maison" id="setHome">
+            <button data-home="home">Présent</button><button data-home="away">Absent</button>
+          </div>
+          <span class="muted" id="setHomeInfo" style="font-size:13px"></span>
+        </div>
+        <label class="check" style="margin-top:10px"><input type="checkbox" id="setAwayVigil"> En mode absent, les écrans ouverts avec un lien kiosque passent en mode vigie</label>
+        <p class="muted" style="margin:10px 0 6px;font-size:13px">Les notifications peuvent ne partir qu’en mode absent (réglage de chaque téléphone, écran Comptes).
+          Home Assistant peut changer l’état tout seul (départ de la dernière personne, alarme…) :</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+          <button class="btn" id="setTokShow" type="button">Afficher la configuration Home Assistant</button>
+          <button class="btn" id="setTokNew" type="button" hidden>Nouveau jeton</button>
+        </div>
+        <pre class="code" id="setHa" hidden style="margin-top:10px"></pre>
+        <h3 style="margin:18px 0 8px;font-size:15px">Sauvegarde des réglages</h3>
+        <p class="muted" style="margin:0 0 8px;font-size:13px">Comptes (mots de passe chiffrés), droits, accès temporaires, dispositions, notifications et maison, dans un fichier.
+          À garder en lieu sûr : il permet de recréer les comptes.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+          <a class="btn" id="setBackup" href="/vigie/backup" download>Télécharger une sauvegarde</a>
+          <label class="btn" style="cursor:pointer">Restaurer…<input type="file" id="setRestore" accept="application/json,.json" hidden></label>
+          <span class="note" id="setRestoreMsg" hidden></span>
+        </div>
       </section>
-      <h2>Disponibilité des caméras <span class="muted" style="font-weight:400;font-size:13px">— 7 derniers jours, relevé chaque minute par Vigie</span></h2>
+      <h2>Disponibilité des caméras <span class="muted" style="font-weight:400;font-size:13px">— 7 derniers jours, relevé chaque minute par Spyglass</span></h2>
       <div class="panel">
         <div class="avail" id="avList"><p class="muted" style="margin:0">Chargement…</p></div>
         <span class="legend"><i style="background:#2F7D4F"></i>Images reçues <i style="background:#D64545"></i>Coupure <i style="background:#5A6470"></i>Frigate injoignable <i style="background:#1A2026;border:1px solid #2E363E"></i>Pas de relevé</span>
@@ -642,12 +730,21 @@ a[data-route][hidden]{display:none!important}
 
 <div class="full" id="full" role="dialog" aria-modal="true" aria-label="Caméra en plein écran">
   <div class="stage" id="fullStage"></div>
-  <div class="top"><span class="dot" id="fullDot" style="background:#FF5A5A"></span><strong id="fullName"></strong><span class="tag" id="fullTag"></span><span class="tag" id="fullAuto" hidden>Mise en avant auto</span><button class="btn" id="fullClose">Fermer (Échap)</button></div>
+  <div class="top"><span class="dot" id="fullDot" style="background:#FF5A5A"></span><strong id="fullName"></strong><span class="tag" id="fullTag"></span><span class="tag" id="fullAuto" hidden>Mise en avant auto</span><button class="btn" id="fSnd" hidden aria-pressed="false">Son</button><button class="btn" id="fTalk" hidden aria-pressed="false" title="Parler dans le haut-parleur de la caméra">Parler</button><button class="btn" id="fullClose">Fermer (Échap)</button></div>
+  <div class="ptz" id="fPtz" hidden role="group" aria-label="Orienter la caméra">
+    <span></span><button data-ptz="move_up" aria-label="Haut">▲</button><span></span>
+    <button data-ptz="move_left" aria-label="Gauche">◀</button><span></span><button data-ptz="move_right" aria-label="Droite">▶</button>
+    <span></span><button data-ptz="move_down" aria-label="Bas">▼</button><span></span>
+    <div class="zr" id="fPtzZoom"><button data-ptz="zoom_out" aria-label="Dézoomer">−</button><button data-ptz="zoom_in" aria-label="Zoomer">+</button></div>
+    <select id="fPtzPreset" aria-label="Position mémorisée"></select>
+  </div>
   <div class="fbar" id="fBar" hidden>
     <div class="fbrow">
       <button class="btn" id="fLive" aria-pressed="true"><span class="dot" style="background:#FF5A5A"></span>Direct</button>
       <span class="mono" id="fClock">En direct</span>
       <span class="muted" id="fHint" style="font-size:12px">Clique sur la frise pour revoir · molette pour zoomer</span>
+      <button class="btn" id="fExport" hidden title="Crée un export d'une minute avant à une minute après ce moment">Exporter ces 2 minutes</button>
+      <button class="btn" id="fExportGo" hidden>Ouvrir les exports</button>
       <div class="seg" role="group" aria-label="Zoom de la frise" style="margin-left:auto"><button data-fz="out" aria-label="Dézoomer">−</button><button data-fz="in" aria-label="Zoomer">+</button><button data-fz="all">24 h</button></div>
     </div>
     <div class="timeline" id="fTl" aria-label="Frise des 24 dernières heures">
@@ -665,7 +762,7 @@ const _fetch = window.fetch.bind(window);
 window.fetch = async (...args) => {
   const r = await _fetch(...args);
   if (r.status === 401 && !String(args[0] && args[0].url || args[0]).startsWith('/auth/')) {
-    // ne déconnecter que si la session Vigie a vraiment expiré (un 401 peut venir de Frigate)
+    // ne déconnecter que si la session Spyglass a vraiment expiré (un 401 peut venir de Frigate)
     _fetch('/auth/me', { cache: 'no-store' }).then((m) => { if (m.status === 401) location.href = '/login.html'; }).catch(() => {});
   }
   return r;
@@ -751,8 +848,28 @@ function applyTemplate(key) {
   ids.forEach((id, i) => { const w = Math.min(v.cols, ws[i]); v.spans[id] = [w, fitH(id, w)]; });
   pack(v, ids); save(); layout();
 }
-function load() {
-  try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+// ---------- dispositions enregistrées dans le profil ----------
+// Le compte garde ses vues sur le serveur : on les retrouve sur tout navigateur. Le navigateur en garde
+// une copie (affichage immédiat, et seule source pour un accès temporaire).
+let remoteReady = false, pushT = null;
+const lkey = () => KEY + (ME.user ? ':' + ME.user : '');
+const syncable = () => !ME.guest && (!!ME.user || !ME.auth);
+// Propres à chaque écran (non partagés) : vue affichée, mode vigie, mise en avant, menu, mode vidéo/images…
+const LOCAL_KEYS = ['current', 'rotate', 'spot', 'nav', 'mode', 'mmode', 'mcols', 'fill'];
+const shared = (o) => { const c = Object.assign({}, o); LOCAL_KEYS.forEach((k) => { delete c[k]; }); return c; };
+function pushLayout(keep) {
+  clearTimeout(pushT); pushT = null;
+  return fetch('/vigie/layouts', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Vigie': '1' }, body: JSON.stringify({ layout: shared(S) }), keepalive: !!keep }).catch(() => {});
+}
+async function fetchLayout() {
+  try { const r = await fetch('/vigie/layouts', { cache: 'no-store' }); if (!r.ok) return undefined; return (await r.json()).layout || null; } catch (e) { return undefined; }
+}
+function load(remote) {
+  let local = null;
+  try { local = JSON.parse(localStorage.getItem(lkey()) || (ME.guest ? 'null' : localStorage.getItem(KEY))); } catch (e) { local = null; }
+  S = remote ? JSON.parse(JSON.stringify(remote)) : local;
+  if (remote && local) LOCAL_KEYS.forEach((k) => { if (k in local) S[k] = local[k]; });
+  if (S && S.views && S.nav === undefined) S.nav = true;
   if (!S || !S.views) S = { views: { 'Tout': defaultView(cams) }, current: 'Tout', nav: true, mode: 'video' };
   const fix = (v) => {
     v.order = v.order.filter((id) => cams.includes(id));
@@ -765,8 +882,8 @@ function load() {
   Object.assign(RATIO, S.ratios);
   // Une fois : les dispositions existantes prennent le format de chaque caméra (la largeur est gardée)
   if (!S.arFit) { Object.values(S.views).forEach((v) => { fitView(v); if (v.portrait) fitView(v.portrait); }); S.arFit = 1; save(); }
-  save();
   if (!S.views[S.current]) S.current = Object.keys(S.views)[0];
+  save();
 }
 function fitView(v) { v.order.forEach((id) => { if (v.spans[id]) v.spans[id][1] = fitH(id, v.spans[id][0]); }); if (v.pos) settle(v, []); }
 // Format réel lu sur l'image reçue : s'il diffère de celui annoncé par Frigate, on le retient,
@@ -781,7 +898,10 @@ function learnRatio(id, w, h) {
   auto.forEach((v) => { v.spans[id][1] = fitH(id, v.spans[id][0]); if (v.pos) settle(v, []); });
   save(); if (route === 'live') layout();
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() {
+  try { localStorage.setItem(lkey(), JSON.stringify(S)); } catch (e) {}
+  if (remoteReady) { clearTimeout(pushT); pushT = setTimeout(pushLayout, 800); }
+}
 // Écran en hauteur (tablette en portrait) : chaque vue a sa propre disposition « portrait »,
 // créée la première fois sur deux colonnes, et modifiable comme l'autre
 const PORTRAIT = window.matchMedia('(orientation: portrait)');
@@ -892,6 +1012,114 @@ function mountPlayer(host, cam, mode, setState, h) {
   return holder;
 }
 
+// ---------- son, interphone, caméras motorisées ----------
+// Ce que chaque caméra sait faire : son (flux go2rtc « audio, recvonly »), haut-parleur pour parler
+// (« audio, sendonly »), orientation / zoom (ONVIF, via Frigate)
+const CAPS = {};
+const streamOf = (cam) => { const st = CFG.cameras[cam] && CFG.cameras[cam].live && CFG.cameras[cam].live.streams; const v = st && Object.values(st)[0]; return v || cam; };
+function caps(cam) {
+  if (CAPS[cam]) return CAPS[cam];
+  return (CAPS[cam] = (async () => {
+    const c = { audio: false, talk: false, ptz: null };
+    const [m, z] = await Promise.all([
+      can('live') ? api('/api/go2rtc/streams/' + encodeURIComponent(streamOf(cam))).catch(() => null) : null,
+      can('control') ? api('/api/' + encodeURIComponent(cam) + '/ptz/info').catch(() => null) : null]);
+    const medias = ((m && m.producers) || []).reduce((a, p) => a.concat(p.medias || []), []);
+    c.audio = medias.some((x) => /audio, ?recvonly/.test(x));
+    c.talk = can('control') && window.isSecureContext && !!(navigator.mediaDevices && window.RTCPeerConnection) && medias.some((x) => /audio, ?sendonly/.test(x));
+    if (z && Array.isArray(z.features) && z.features.length) c.ptz = { features: z.features, presets: z.presets || [] };
+    return c;
+  })());
+}
+// Un seul son à la fois : celui de la tuile choisie (ou du plein écran)
+let SOUND = null;
+const SPK_ON = '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>', SPK_OFF = '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/>';
+function applySound() {
+  cams.forEach((id) => {
+    const t = tiles[id]; if (!t) return;
+    const v = t.stage.querySelector('video'); if (v) v.muted = SOUND !== id || !!fullId;
+    const b = t.el.querySelector('.sndb'); const on = SOUND === id;
+    b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Couper le son' : 'Activer le son'; b.innerHTML = svg(on ? SPK_ON : SPK_OFF); b.classList.toggle('on', on);
+  });
+  const fv = $('#fullStage').querySelector('video:not(.rv)'); if (fv) fv.muted = !(fullId && SOUND === fullId);
+  if (LT.video) LT.video.muted = !(fullId && SOUND === fullId);
+  $('#fSnd').setAttribute('aria-pressed', String(!!fullId && SOUND === fullId)); $('#fSnd').textContent = fullId && SOUND === fullId ? 'Couper le son' : 'Son';
+}
+function setSound(id) { SOUND = id; applySound(); }
+async function tileCaps(id) {
+  const c = await caps(id), t = tiles[id];
+  t.el.querySelector('.sndb').hidden = !c.audio || curMode() !== 'video';
+}
+async function sendPtz(cmd) {
+  if (!fullId) return;
+  try { await fetch('/vigie/ptz/' + encodeURIComponent(fullId), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Vigie': '1' }, body: JSON.stringify({ cmd }) }); } catch (e) {}
+}
+async function fullCaps(id) {
+  const c = await caps(id);
+  if (fullId !== id) return;
+  $('#fSnd').hidden = !c.audio; $('#fTalk').hidden = !c.talk;
+  const pz = $('#fPtz'); pz.hidden = !c.ptz;
+  if (c.ptz) {
+    const f = c.ptz.features, pt = f.includes('pt') || f.includes('pt-r');
+    pz.querySelectorAll('[data-ptz^="move"]').forEach((b) => { b.hidden = !pt; });
+    $('#fPtzZoom').hidden = !(f.includes('zoom') || f.includes('zoom-r'));
+    const sel = $('#fPtzPreset'); sel.hidden = !c.ptz.presets.length;
+    sel.innerHTML = '<option value="">Positions…</option>' + c.ptz.presets.map((p) => '<option value="' + esc(p) + '">' + esc(p) + '</option>').join('');
+    pz.classList.toggle('big', !sel.hidden);
+  }
+  applySound();
+}
+// Interphone : connexion WebRTC à go2rtc avec le micro en envoi seul (comme l'interface de Frigate)
+const TALK = { pc: null, ws: null, stream: null };
+async function talkStart(cam) {
+  if (TALK.pc) return;
+  const b = $('#fTalk'); b.textContent = 'Micro…';
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { b.textContent = 'Micro refusé'; setTimeout(() => { b.textContent = 'Parler'; }, 2500); return; }
+  const pc = new RTCPeerConnection({ bundlePolicy: 'max-bundle' });
+  stream.getAudioTracks().forEach((tr) => pc.addTransceiver(tr, { direction: 'sendonly' }));
+  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/live/webrtc/api/ws?src=' + encodeURIComponent(streamOf(cam)));
+  Object.assign(TALK, { pc, ws, stream });
+  b.textContent = 'Connexion…'; b.classList.add('on'); b.setAttribute('aria-pressed', 'true');
+  ws.onopen = async () => {
+    pc.onicecandidate = (ev) => { if (ev.candidate && ws.readyState === 1) ws.send(JSON.stringify({ type: 'webrtc/candidate', value: ev.candidate.candidate })); };
+    const o = await pc.createOffer(); await pc.setLocalDescription(o);
+    ws.send(JSON.stringify({ type: 'webrtc/offer', value: pc.localDescription.sdp }));
+  };
+  ws.onmessage = (ev) => {
+    let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.type === 'webrtc/answer') pc.setRemoteDescription({ type: 'answer', sdp: m.value }).catch(() => {});
+    else if (m.type === 'webrtc/candidate') pc.addIceCandidate({ candidate: m.value, sdpMid: '0' }).catch(() => {});
+    else if (m.type === 'error') { talkStop(); b.textContent = 'Interphone indisponible'; setTimeout(() => { b.textContent = 'Parler'; }, 3000); }
+  };
+  ws.onerror = () => { talkStop(); };
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'connected') b.textContent = 'Raccrocher';
+    if (pc.connectionState === 'failed') { talkStop(); b.textContent = 'Connexion impossible'; setTimeout(() => { b.textContent = 'Parler'; }, 3000); }
+  };
+}
+function talkStop() {
+  if (TALK.stream) TALK.stream.getTracks().forEach((t) => t.stop());
+  if (TALK.pc) try { TALK.pc.close(); } catch (e) {}
+  if (TALK.ws) try { TALK.ws.close(); } catch (e) {}
+  TALK.pc = TALK.ws = TALK.stream = null;
+  const b = $('#fTalk'); b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); b.textContent = 'Parler';
+}
+function wireControls() {
+  $('#fSnd').onclick = () => setSound(SOUND === fullId ? null : fullId);
+  $('#fTalk').onclick = () => { if (TALK.pc) talkStop(); else if (fullId) talkStart(fullId); };
+  const pz = $('#fPtz');
+  ['pointerdown', 'wheel', 'dblclick'].forEach((ev) => pz.addEventListener(ev, (e) => e.stopPropagation()));
+  pz.querySelectorAll('[data-ptz]').forEach((b) => {
+    // maintenir pour bouger, relâcher pour arrêter
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} b.classList.add('on'); sendPtz(b.dataset.ptz); });
+    const stop = () => { if (!b.classList.contains('on')) return; b.classList.remove('on'); sendPtz('stop'); };
+    b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop); b.addEventListener('lostpointercapture', stop);
+  });
+  $('#fPtzPreset').onchange = (e) => { if (e.target.value) sendPtz('preset_' + e.target.value); e.target.value = ''; };
+}
+
 // ---------- auto-masquage des bandeaux ----------
 // Le bandeau titre (et les poignées du viseur PiP) disparaissent après quelques secondes sans mouvement.
 const IDLE_MS = 3000;
@@ -910,8 +1138,16 @@ function autoHide(el) {
 // pour laisser libres les poignées des tuiles du haut. Hors modification, il faut rester un instant
 // près du haut (ou toucher le bord) : passer dessus en allant vers une tuile ne le fait plus surgir.
 let headerHide = () => {}, headerShow = () => {};
+// Lien kiosque : #live?vue=Nuit&kiosque (&vigie : mode vigie dès l'ouverture). Écran fixe sans menu ni barre.
+const KIOSK = { on: false, view: '', vigil: false };
+{
+  const q = new URLSearchParams((location.hash.split('?')[1] || ''));
+  if (q.has('kiosque') || q.has('kiosk')) { KIOSK.on = true; KIOSK.view = q.get('vue') || q.get('view') || ''; KIOSK.vigil = q.has('vigie'); }
+}
+function kioskLink() { return location.origin + '/#live?vue=' + encodeURIComponent(S.current) + '&kiosque'; }
 function headerAutoHide() {
   const hdr = $('header'), main = $('main');
+  if (KIOSK.on) { app.classList.add('hdr-idle'); return; }
   let timer = null;
   const hide = () => { if (!hdr.matches(':hover') && !hdr.contains(document.activeElement)) app.classList.add('hdr-idle'); else show(); };
   const show = (ms) => { app.classList.remove('hdr-idle'); clearTimeout(timer); timer = setTimeout(hide, ms || IDLE_MS); };
@@ -946,6 +1182,7 @@ function makeTile(id) {
       '<span class="acts">' +
         '<button class="zl" hidden title="Revenir à 1×"></button>' +
         (PIP_OK ? '<button class="act pipb" aria-label="Incrustation (PiP) de ' + names[id] + '" title="Incrustation (PiP)">' + svg('<rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="12" width="8" height="6" rx="1" fill="currentColor"/>') + '</button>' : '') +
+        '<button class="act sndb" hidden aria-pressed="false" aria-label="Son de ' + names[id] + '" title="Activer le son">' + svg('<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/>') + '</button>' +
         '<button class="act fsb" aria-label="Plein écran ' + names[id] + '" title="Plein écran">' + svg('<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>') + '</button>' +
       '</span>' +
       '<span class="dims mono"></span>' +
@@ -966,6 +1203,7 @@ function makeTile(id) {
   t.zoom = zoomable(el, t.stage, (z) => { zl.hidden = z.s <= 1.001; zl.textContent = z.s.toFixed(1) + '×'; if (pip && pip.t === t) updatePip(); });
   zl.onclick = (e) => { e.stopPropagation(); t.zoom.reset(); };
   el.querySelector('.fsb').onclick = (e) => { e.stopPropagation(); openFull(id); };
+  el.querySelector('.sndb').onclick = (e) => { e.stopPropagation(); setSound(SOUND === id ? null : id); };
   const pipb = el.querySelector('.pipb');
   if (pipb) pipb.onclick = (e) => { e.stopPropagation(); openPip(t); };
   el.querySelector('.hide').onclick = () => { if (pip && pip.t === t) closePip(); const v = view(); v.hidden.push(id); syncOrder(v); save(); layout(); };
@@ -1100,7 +1338,9 @@ function layout() {
     if (isMobile() && t.visible === false) { if (t.player && !(pip && pip.t === t)) { t.player.stop(); t.player = null; } return; }
     const mode = curMode();
     if (route === 'live' && (!t.player || t.mode !== mode)) { if (t.player) t.player.stop(); t.mode = mode; t.player = mountPlayer(t.stage, id, mode, t.setState); t.setState('connect'); }
+    tileCaps(id);
   });
+  applySound();
   $('#count').textContent = (cams.length - v.hidden.length) + ' / ' + cams.length + ' caméras' + (isTall() ? ' · portrait' : '');
   renderViews(); renderCols(); renderHidden();
   document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === curMode())));
@@ -1161,10 +1401,12 @@ function openFull(id) {
   if (!f._wake) f._wake = autoHide(f); f._wake();
   // Plein écran : toujours en vidéo, même si la grille est en images
   fullPlayer = mountPlayer($('#fullStage'), id, 'video', () => {}, 1080);
+  $('#fSnd').hidden = $('#fTalk').hidden = $('#fPtz').hidden = true;
+  fullCaps(id);
   ltOpen(id);
   $('#fullClose').focus();
 }
-function closeFull() { ltStop(); if (fullPlayer) fullPlayer.stop(); fullPlayer = null; fullId = null; $('#full').classList.remove('on'); spot.auto = false; spot.rotFull = false; $('#fullAuto').hidden = true; }
+function closeFull() { talkStop(); $('#fPtz').hidden = true; ltStop(); if (fullPlayer) fullPlayer.stop(); fullPlayer = null; fullId = null; $('#full').classList.remove('on'); spot.auto = false; spot.rotFull = false; $('#fullAuto').hidden = true; applySound(); }
 
 // ---------- frise en plein écran : revoir les dernières 24 h sans quitter le direct ----------
 const LT = { cam: null, A: 0, L: 86400, vA: null, vL: null, segs: [], spans: [], reviews: [], map: [], ctl: null, video: null, end: 0, seq: 0, down: false };
@@ -1213,6 +1455,8 @@ function ltHead(w, noFollow) {
 }
 function ltLiveUi(live) {
   $('#fLive').setAttribute('aria-pressed', String(live));
+  $('#fExport').hidden = live || !can('export_manage'); $('#fExport').disabled = false; $('#fExport').textContent = 'Exporter ces 2 minutes';
+  if (live) $('#fExportGo').hidden = true;
   $('#fullDot').style.background = live ? '#FF5A5A' : '#6B7580';
   if (live) { $('#fClock').textContent = 'En direct'; $('#fHead').hidden = true; }
 }
@@ -1232,7 +1476,7 @@ function ltPlay(w, mp4) {
   $('#fullStage').querySelectorAll('video,img').forEach((n) => n.remove());   // image du direct
   if (LT.vL != null && (start < ltA() || start > ltA() + ltL())) ltSetView(start - ltL() / 2, ltL());
   LT.map = buildMap(segs, start, end); LT.end = end;
-  const v = document.createElement('video'); v.className = 'rv'; v.muted = true; v.playsInline = true; v.autoplay = true;
+  const v = document.createElement('video'); v.className = 'rv'; v.muted = SOUND !== fullId; v.playsInline = true; v.autoplay = true;
   $('#fullStage').prepend(v); LT.video = v;
   LT.ctl = attachVideo(v, mp4 ? clipUrl(cam, start, end) : vodUrl(cam, start, end), () => { if (!mp4) ltPlay(ltCur() || start, true); else $('#fClock').textContent = 'Vidéo indisponible pour ce moment.'; });
   v.addEventListener('timeupdate', () => ltHead(ltCur()));
@@ -1275,6 +1519,19 @@ function wireLiveTimeline() {
   };
   tl.addEventListener('pointerup', (e) => end(e, false));
   tl.addEventListener('pointercancel', (e) => end(e, true));
+  $('#fExport').onclick = async () => {
+    const b = $('#fExport'), w = ltCur(); if (w == null || !LT.cam) return;
+    const s0 = Math.floor(w - 60), e0 = Math.ceil(Math.min(Date.now() / 1000 - 2, w + 60));
+    b.disabled = true; b.textContent = 'Envoi…';
+    try {
+      await api('/api/export/' + encodeURIComponent(LT.cam) + '/start/' + s0 + '/end/' + e0, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playback: 'realtime', source: 'recordings', name: camName(LT.cam) + ' ' + fmtDate(s0) + ' ' + fmtTime(s0).slice(0, 5) })
+      });
+      b.textContent = 'Export lancé ✓'; $('#fExportGo').hidden = !can('exports');
+    } catch (e) { b.textContent = 'Échec de l’export'; setTimeout(() => { b.disabled = false; b.textContent = 'Exporter ces 2 minutes'; }, 3000); }
+  };
+  $('#fExportGo').onclick = () => { closeFull(); location.hash = '#exports'; };
   $('#fLive').onclick = () => { ltBackToLive(); ltOpen(fullId).then(() => ltLiveUi(true)); };
   document.querySelectorAll('[data-fz]').forEach((b) => {
     b.onclick = () => {
@@ -1491,7 +1748,7 @@ function updatePip() {
   const pzl = p.zone.querySelector('.pzl'); pzl.textContent = lbl; pzl.style.fontSize = (10 / tz.s) + 'px'; pzl.style.padding = (1 / tz.s) + 'px ' + (4 / tz.s) + 'px';
   const pzr = p.zone.querySelector('.pzr'); pzr.style.width = pzr.style.height = (12 / tz.s) + 'px'; pzr.style.right = pzr.style.bottom = (-6 / tz.s) + 'px';
   p.labels.forEach((l) => { l.textContent = r.s.toFixed(1) + '×'; });
-  if (p.session && window.MediaMetadata) { try { navigator.mediaSession.metadata = new MediaMetadata({ title: names[p.t.id] + ' — ' + r.s.toFixed(1) + '×', artist: 'Vigie · ⏮ dézoomer  ⏭ zoomer' }); } catch (e) {} }
+  if (p.session && window.MediaMetadata) { try { navigator.mediaSession.metadata = new MediaMetadata({ title: names[p.t.id] + ' — ' + r.s.toFixed(1) + '×', artist: 'Spyglass · ⏮ dézoomer  ⏭ zoomer' }); } catch (e) {} }
   p.draw();
 }
 // Viseur : glisser pour déplacer, molette pour zoomer, coin pour redimensionner
@@ -1576,7 +1833,7 @@ function rotStep() {
   if (route !== 'live' || editing || document.hidden || (fullId && spot.auto)) return;
   if (Date.now() - spot.lastUser < 15000) return;
   const keys = Object.keys(S.views);
-  if (keys.length > 1) {
+  if (keys.length > 1 && !(KIOSK.on && KIOSK.view)) {
     if (fullId) closeFull();
     S.current = keys[(keys.indexOf(S.current) + 1) % keys.length]; save(); layout();
   } else {
@@ -1592,7 +1849,7 @@ function applyRot() {
   const r = S.rotate || {}, on = !!r.on;
   clearInterval(rot.timer); rot.timer = null;
   if (on) rot.timer = setInterval(rotStep, (Number(r.sec) || 20) * 1000);
-  wakeLock(on || !!S.spot);
+  wakeLock(on || !!S.spot || KIOSK.on);
   $('#rotBtn').setAttribute('aria-pressed', String(on)); $('#rotBtn').classList.toggle('on', on);
   $('#rotSec').value = String(r.sec || 20); $('#rotSec').hidden = !on;
   $('#spotBtn').setAttribute('aria-pressed', String(!!S.spot));
@@ -1607,8 +1864,36 @@ function wireWatch() {
     spot.lastUser = Date.now();
     if (spot.auto && fullId) { spot.auto = false; $('#fullAuto').hidden = true; clearTimeout(spot.timer); }
   }, { capture: true, passive: true }));
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && ((S.rotate && S.rotate.on) || S.spot)) wakeLock(true); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ((S.rotate && S.rotate.on) || S.spot || KIOSK.on)) wakeLock(true); });
   applyRot();
+}
+
+// ---------- maison : absent / présent (Home Assistant ou bouton) ----------
+const PRES = { state: '', awayVigil: true, byVigil: false };
+async function pollPresence() {
+  if (ME.guest) return;
+  let p; try { p = await vapi('/vigie/presence'); } catch (e) { return; }
+  Object.assign(PRES, p);
+  const b = $('#homeBtn'); $('#stHome').hidden = false;
+  b.textContent = p.state === 'away' ? 'Absent' : 'Présent'; b.classList.toggle('away', p.state === 'away');
+  b.disabled = ME.role !== 'admin' && !!ME.auth;
+  b.title = (p.state === 'away' ? 'Mode absent' : 'Mode présent') + (p.by ? ' — par ' + p.by : '') + (p.since ? ', ' + fmtDate(p.since) + ' ' + fmtTime(p.since).slice(0, 5) : '') + (b.disabled ? '' : ' (cliquer pour changer)');
+  // écran en kiosque : mode vigie automatique pendant l'absence
+  if (KIOSK.on && p.awayVigil) {
+    const on = !!(S.rotate && S.rotate.on);
+    if (p.state === 'away' && !on) { S.rotate = { on: true, sec: (S.rotate && S.rotate.sec) || 20 }; PRES.byVigil = true; applyRot(); }
+    else if (p.state === 'home' && PRES.byVigil) { S.rotate = { on: false, sec: (S.rotate && S.rotate.sec) || 20 }; PRES.byVigil = false; applyRot(); if (fullId) closeFull(); }
+  }
+  if (route === 'system') renderHome();
+}
+async function setHome(state) {
+  try { await vapi('/vigie/presence', 'PUT', { state }); } catch (e) {}
+  pollPresence();
+}
+function wirePresence() {
+  $('#homeBtn').onclick = () => { if (!$('#homeBtn').disabled) setHome(PRES.state === 'away' ? 'home' : 'away'); };
+  pollPresence(); setInterval(pollPresence, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollPresence(); });
 }
 
 // ---------- live data ----------
@@ -1735,11 +2020,21 @@ function armed(el, label, fn) {
 }
 
 // ---------- Événements (revue Frigate) ----------
-const EV = { day: dayStr(new Date()), cam: '', sev: 'alert', unseen: false, items: [], seq: 0 };
+const EV = { day: dayStr(new Date()), cam: '', sev: 'alert', unseen: false, items: [], seq: 0, night: false };
+// « Cette nuit » : de 21 h (veille, ou ce soir si on est déjà après 21 h) jusqu'à 8 h, ou maintenant
+function nightRange() {
+  const now = new Date(), a = new Date(now);
+  if (now.getHours() < 21) a.setDate(a.getDate() - 1);
+  a.setHours(21, 0, 0, 0);
+  const b = new Date(a); b.setDate(b.getDate() + 1); b.setHours(8, 0, 0, 0);
+  return [a.getTime() / 1000, Math.min(now.getTime(), b.getTime()) / 1000];
+}
 async function loadEvents() {
   $('#evDay').value = EV.day; $('#evCam').value = EV.cam; $('#evUnseen').checked = EV.unseen;
   document.querySelectorAll('#evSev button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sev === EV.sev)));
-  const q = new URLSearchParams({ after: dayStart(EV.day), before: dayEnd(EV.day), limit: 500 });
+  $('#evNight').setAttribute('aria-pressed', String(EV.night)); $('#evNight').classList.toggle('primary', EV.night);
+  const [na, nb] = nightRange();
+  const q = new URLSearchParams({ after: EV.night ? na : dayStart(EV.day), before: EV.night ? nb : dayEnd(EV.day), limit: 500 });
   q.set('cameras', camsParam(EV.cam));
   if (EV.sev) q.set('severity', EV.sev);
   if (EV.unseen) q.set('reviewed', '0');
@@ -1750,11 +2045,39 @@ async function loadEvents() {
   if (seq !== EV.seq) return;
   EV.items = items; renderEvents();
 }
+function renderNight(items) {
+  const box = $('#evSum'); box.hidden = !EV.night;
+  if (!EV.night) return;
+  const al = items.filter((r) => r.severity === 'alert').length;
+  const by = {}; items.forEach((r) => (r.data.objects || []).forEach((o) => { by[o] = (by[o] || 0) + 1; }));
+  const [na, nb] = nightRange(), hours = [];
+  for (let t = na; t < nb; t += 3600) hours.push(t);
+  const cnt = hours.map((h) => items.filter((r) => r.start_time >= h && r.start_time < h + 3600));
+  const max = Math.max(1, ...cnt.map((c) => c.length));
+  box.innerHTML = '<h2 style="margin:0 0 10px">Cette nuit <span class="muted" style="font-weight:400;font-size:13px">' + fmtTime(na).slice(0, 5) + ' → ' + fmtTime(nb).slice(0, 5) + '</span></h2>' +
+    '<div class="nsum">' +
+    (items.length ? '<div><div class="big">' + al + '</div><div class="lab">alerte' + (al > 1 ? 's' : '') + '</div></div>' +
+      '<div><div class="big">' + (items.length - al) + '</div><div class="lab">détection' + (items.length - al > 1 ? 's' : '') + '</div></div>' +
+      Object.keys(by).sort((a, b) => by[b] - by[a]).slice(0, 5).map((o) => '<div><div class="big">' + by[o] + '</div><div class="lab">' + esc(lbl(o)) + '</div></div>').join('')
+      : '<div><div class="big">Rien à signaler</div><div class="lab">aucun événement pour ce choix</div></div>') +
+    '<div class="nhist" aria-hidden="true">' + cnt.map((c, k) => '<div><i' + (c.some((r) => r.severity === 'alert') ? ' class="al"' : '') + ' style="height:' + Math.round(c.length / max * 40) + 'px" title="' + c.length + '"></i>' + new Date(hours[k] * 1000).getHours() + '</div>').join('') + '</div>' +
+    '</div>';
+}
 function renderEvents() {
-  const items = EV.items;
+  const items = EV.night ? EV.items.slice().sort((a, b) => a.start_time - b.start_time) : EV.items;
+  if (EV.night) EV.items = items;
+  renderNight(items);
   $('#evCount').textContent = items.length + ' élément' + (items.length > 1 ? 's' : '');
-  $('#evEmpty').hidden = items.length > 0;
+  $('#evEmpty').hidden = items.length > 0 || EV.night;
+  let lastH = null;
   $('#evList').innerHTML = items.map((r, i) => {
+    let head = '';
+    if (EV.night) { const h = new Date(r.start_time * 1000).getHours(); if (h !== lastH) { lastH = h; head = '<h3 class="hgroup">' + h + ' h</h3>'; } }
+    return head + card(r, i);
+  }).join('');
+}
+function card(r, i) {
+  {
     const objs = [...new Set((r.data.objects || []).concat(r.data.audio || []))];
     const dur = (r.end_time || Date.now() / 1000) - r.start_time;
     return '<button class="card" data-i="' + i + '">' +
@@ -1764,7 +2087,7 @@ function renderEvents() {
       '<div class="bd"><div class="row"><b>' + esc(camName(r.camera)) + '</b><span class="t mono">' + fmtTime(r.start_time) + '</span></div>' +
       '<div class="lbls">' + objs.map((o) => '<span class="lbl2' + (r.severity === 'alert' ? ' al' : '') + '">' + esc(lbl(o)) + '</span>').join('') +
       (r.data.zones || []).map((z) => '<span class="lbl2">' + esc(z) + '</span>').join('') + '</div></div></button>';
-  }).join('');
+  }
 }
 async function markSeen(ids) {
   if (!ids.length) return;
@@ -1900,6 +2223,7 @@ async function xAdd(cam) {
   const el = document.createElement('div'); el.className = 'recvideo';
   el.innerHTML = '<video playsinline muted></video><span class="xname">' + esc(camName(cam)) + '</span><button class="xclose" aria-label="Retirer ' + esc(camName(cam)) + '">✕</button><div class="xmsg"></div>';
   const x = { cam, el, v: el.querySelector('video'), msg: el.querySelector('.xmsg'), segs: [], map: [], ctl: null, end: 0 };
+  x.zoom = recZoomable(el, x.v);
   el.querySelector('.xclose').onclick = () => xRemove(x);
   REC.extra.push(x); $('#recGrid').appendChild(el); renderRecAdd();
   xMsg(x, 'Chargement…');
@@ -1907,7 +2231,27 @@ async function xAdd(cam) {
   const w = curWall();
   if (w != null) xPlay(x, w); else xMsg(x, 'Choisis un moment sur la frise.');
 }
-function xRemove(x) { xStop(x); x.el.remove(); REC.extra = REC.extra.filter((y) => y !== x); renderRecAdd(); }
+function xRemove(x) { xStop(x); if (x.zoom) x.zoom.destroy(); x.el.remove(); REC.extra = REC.extra.filter((y) => y !== x); renderRecAdd(); }
+// Zoom dans la vidéo des enregistrements (molette, pincement, glisser ; double-clic = 1×).
+// Il reste en place pendant la lecture, le changement de vitesse et les sauts dans la frise.
+// Zoomé, les commandes du lecteur s'effacent (elles seraient agrandies aussi) : un appui court lit / met en pause.
+function recZoomable(box, video) {
+  const b = document.createElement('button'); b.className = 'rzl'; b.hidden = true; b.title = 'Revenir à 1×'; box.appendChild(b);
+  const hadCtl = video.controls;
+  const z = zoomable(box, video, (st) => {
+    const on = st.s > 1.001; b.hidden = !on; b.textContent = st.s.toFixed(1) + '× ✕';
+    if (hadCtl) video.controls = !on;
+  });
+  b.onclick = (e) => { e.stopPropagation(); z.reset(); };
+  box.addEventListener('dblclick', (e) => { if (video._z && video._z.s > 1.001) { e.preventDefault(); z.reset(); } });
+  let d0 = null;
+  box.addEventListener('pointerdown', (e) => { d0 = [e.clientX, e.clientY, Date.now()]; });
+  box.addEventListener('click', (e) => {
+    if (!d0 || !(video._z && video._z.s > 1.001) || e.target.closest('button')) return;
+    if (Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) < 6 && Date.now() - d0[2] < 400) { if (video.paused) video.play().catch(() => {}); else video.pause(); }
+  });
+  return z;
+}
 function recMsg(t) { const m = $('#recMsg'); m.textContent = t || ''; m.style.display = t ? 'flex' : 'none'; }
 function stopRec(msg) { if (REC.ctl) { REC.ctl.destroy(); REC.ctl = null; } REC.map = []; $('#recHead').hidden = true; recMsg(msg); (REC.extra || []).forEach((x) => { xStop(x); xMsg(x, ''); }); }
 async function loadRecDay() {
@@ -2051,6 +2395,7 @@ function seekWall(w) {
   else playAt(w);
 }
 function wireRecordings() {
+  recZoomable($('#recVideo').parentElement, $('#recVideo'));
   camOptions($('#recCam'), false);
   $('#recCam').onchange = (e) => { REC.cam = e.target.value; initRec(); };
   $('#recDay').onchange = (e) => { if (e.target.value) { REC.day = e.target.value; initRec(); } };
@@ -2142,7 +2487,7 @@ function wireRecordings() {
 }
 
 // ---------- Explorer (objets suivis) ----------
-const EX = { cam: '', label: '', snap: false, items: [], done: false, seq: 0 };
+const EX = { cam: '', label: '', snap: false, items: [], done: false, seq: 0, q: '' };
 // Plage horaire (ex. 22:00 → 06:00, à cheval sur minuit) : filtrée ici, à l'heure locale de l'appareil
 const hm = (v) => { if (!v) return null; const [h, m] = v.split(':').map(Number); return h * 60 + m; };
 function inHours(ts) {
@@ -2151,9 +2496,40 @@ function inHours(ts) {
   const lo = a == null ? 0 : a, hi = b == null ? 1440 : b;
   return lo <= hi ? (x >= lo && x < hi) : (x >= lo || x < hi);
 }
+// Recherche par description : Frigate compare le texte aux images et aux descriptions des objets
+// (option « semantic_search » de Frigate). Résultats du plus ressemblant au moins ressemblant.
+async function searchExplore() {
+  const seq = ++EX.seq;
+  $('#exCount').textContent = 'Recherche…'; $('#exSearchInfo').hidden = true;
+  const q = new URLSearchParams({ query: EX.q, search_type: 'thumbnail,description', limit: 60 });
+  q.set('cameras', camsParam(EX.cam));
+  if (EX.label) q.set('labels', EX.label);
+  if (EX.from) q.set('after', dayStart(EX.from));
+  if (EX.to) q.set('before', dayEnd(EX.to));
+  let res, msg = '';
+  try {
+    const r = await fetch('/api/events/search?' + q);
+    const d = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(d)) msg = (d && d.message) || ('HTTP ' + r.status); else res = d;
+  } catch (e) { msg = 'Frigate injoignable'; }
+  if (seq !== EX.seq) return;
+  if (!res) {
+    EX.items = []; EX.done = true; renderExplore();
+    $('#exCount').textContent = '';
+    $('#exSearchInfo').hidden = false;
+    $('#exSearchInfo').textContent = /semantic|not enabled|disabled/i.test(msg)
+      ? 'La recherche par description demande d’activer « semantic_search » dans la configuration de Frigate (voir la documentation de Spyglass).'
+      : 'Recherche impossible : ' + msg;
+    return;
+  }
+  EX.items = res.filter((ev) => inHours(ev.start_time) && (!EX.snap || ev.has_snapshot)); EX.done = true;
+  renderExplore();
+  $('#exCount').textContent = EX.items.length + ' résultat' + (EX.items.length > 1 ? 's' : '') + ', du plus ressemblant au moins ressemblant';
+}
 async function loadExplore(more) {
+  if (EX.q) { if (!more) searchExplore(); return; }
   const seq = ++EX.seq, hours = !!(EX.h1 || EX.h2);
-  $('#exCount').textContent = 'Chargement…';
+  $('#exCount').textContent = 'Chargement…'; $('#exSearchInfo').hidden = true;
   let before = more && EX.cursor ? EX.cursor : (EX.to ? dayEnd(EX.to) : null);
   const found = [];
   let done = false;
@@ -2528,10 +2904,12 @@ const CPU_INFO = {
   max: 'tous les cœurs, même priorité que Frigate, encodage plus rapide : le plus rapide, le direct peut ralentir pendant le calcul'
 };
 async function loadSettings() {
-  if (ME.role !== 'admin') { $('#setPanel').hidden = true; return; }
-  let st;
-  try { st = await api('/blur/settings'); } catch (e) { $('#setPanel').hidden = true; return; }
+  if (ME.role !== 'admin' && ME.auth) { $('#setPanel').hidden = true; return; }
   $('#setPanel').hidden = false;
+  renderHome();
+  let st;
+  try { st = await api('/blur/settings'); } catch (e) { $('#setCpuRow').hidden = true; return; }
+  $('#setCpuRow').hidden = false;
   const show = (cpu) => {
     document.querySelectorAll('#setCpu [data-cpu]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cpu === cpu)));
     $('#setCpuInfo').textContent = CPU_INFO[cpu] + ' (' + st.cores + ' cœurs).';
@@ -2545,7 +2923,39 @@ async function loadSettings() {
   });
 }
 
-// ---------- disponibilité des caméras (historique relevé par Vigie) ----------
+function renderHome() {
+  if (!PRES.state) return;
+  document.querySelectorAll('#setHome [data-home]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.home === PRES.state)));
+  $('#setHomeInfo').textContent = (PRES.by ? 'par ' + PRES.by + ', ' : '') + (PRES.since ? 'depuis le ' + fmtDate(PRES.since) + ' à ' + fmtTime(PRES.since).slice(0, 5) : '');
+  $('#setAwayVigil').checked = !!PRES.awayVigil;
+}
+async function showHa(renew) {
+  let t; try { t = (await vapi('/vigie/presence/token', renew ? 'POST' : 'GET')).token; } catch (e) { return; }
+  const url = location.origin + '/hook/presence';
+  $('#setHa').textContent =
+    '# configuration.yaml de Home Assistant\n' +
+    'rest_command:\n' +
+    '  spyglass_absent:\n    url: ' + url + '\n    method: POST\n    headers:\n      Authorization: "Bearer ' + t + '"\n    content_type: application/json\n    payload: \'{"state": "away"}\'\n' +
+    '  spyglass_present:\n    url: ' + url + '\n    method: POST\n    headers:\n      Authorization: "Bearer ' + t + '"\n    content_type: application/json\n    payload: \'{"state": "home"}\'\n\n' +
+    '# puis dans une automatisation : action rest_command.spyglass_absent (ou spyglass_present)';
+  $('#setHa').hidden = false; $('#setTokNew').hidden = false; $('#setTokShow').hidden = true;
+}
+function wireSettings() {
+  document.querySelectorAll('#setHome [data-home]').forEach((b) => { b.onclick = () => setHome(b.dataset.home); });
+  $('#setAwayVigil').onchange = async (e) => { try { await vapi('/vigie/presence/options', 'PUT', { awayVigil: e.target.checked }); } catch (x) {} pollPresence(); };
+  $('#setTokShow').onclick = () => showHa(false);
+  $('#setTokNew').onclick = () => { if (confirm('Créer un nouveau jeton ? L’ancien ne fonctionnera plus dans Home Assistant.')) showHa(true); };
+  $('#setRestore').onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const msg = $('#setRestoreMsg');
+    let b; try { b = JSON.parse(await f.text()); } catch (x) { note(msg, 'Fichier illisible.', false); return; }
+    if (!confirm('Remplacer les comptes, droits, accès et réglages actuels par ceux de cette sauvegarde ?')) return;
+    try { const d = await vapi('/vigie/restore', 'POST', b); note(msg, 'Sauvegarde restaurée (' + d.files.length + ' fichiers). Recharge la page.', true); }
+    catch (x) { note(msg, x.message, false); }
+  };
+}
+
+// ---------- disponibilité des caméras (historique relevé par Spyglass) ----------
 async function loadAvailability() {
   let h;
   try { h = await api('/auth/history'); } catch (e) { $('#avList').innerHTML = '<p class="muted" style="margin:0">Historique indisponible.</p>'; return; }
@@ -2583,7 +2993,8 @@ async function loadAvailability() {
 let ME = { user: null, role: 'admin', features: [], cameras: [], auth: false };
 const FEATURE_LABELS = {
   live: 'Direct', events: 'Événements', recordings: 'Enregistrements', explore: 'Explorer',
-  exports: 'Voir les exports', export_manage: 'Créer / supprimer des exports', system: 'Système'
+  exports: 'Voir les exports', export_manage: 'Créer / supprimer des exports', system: 'Système',
+  control: 'Piloter les caméras (motorisées, interphone)'
 };
 const ROUTE_FEATURE = { live: 'live', events: 'events', recordings: 'recordings', explore: 'explore', exports: 'exports', system: 'system', accounts: 'accounts' };
 const can = (f) => !f || ME.role === 'admin' || (f === 'accounts' ? !ME.guest : (ME.features || []).includes(f));
@@ -2627,7 +3038,106 @@ function wireCamToggle(box) {
   if (a) a.onchange = () => { box.querySelector('.camlist').hidden = a.checked; };
 }
 
+// ---------- notifications (Web Push) ----------
+const PUSH_OK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let swReg = null;
+async function swReady() { if (!swReg) swReg = await navigator.serviceWorker.register('/sw.js'); return swReg; }
+async function pushSub() { try { return await (await swReady()).pushManager.getSubscription(); } catch (e) { return null; } }
+function deviceName() {
+  const u = navigator.userAgent;
+  const os = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || (isIOS() && !/iPhone/.test(u)) ? 'iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'Linux';
+  const br = /Edg\//.test(u) ? 'Edge' : /Firefox\//.test(u) ? 'Firefox' : /Chrome\//.test(u) ? 'Chrome' : /Safari\//.test(u) ? 'Safari' : 'navigateur';
+  return br + ' · ' + os;
+}
+function readPrefs() {
+  return {
+    cameras: readRights($('#nCams')).cameras, severity: $('#nSev').value,
+    from: $('#nFrom').value || '00:00', to: $('#nTo').value || '00:00',
+    onlyAway: $('#nAway').checked, morning: $('#nMorningOn').checked ? ($('#nMorning').value || '07:30') : ''
+  };
+}
+function showPrefs(p) {
+  $('#nCams').innerHTML = cameraBoxes(p.cameras || []); wireCamToggle($('#nCams'));
+  $('#nCams').querySelectorAll('input').forEach((i) => { i.addEventListener('change', savePrefs); });
+  $('#nSev').value = p.severity || 'alert'; $('#nFrom').value = p.from || '00:00'; $('#nTo').value = p.to || '00:00';
+  $('#nAway').checked = !!p.onlyAway; $('#nMorningOn').checked = !!p.morning; $('#nMorning').value = p.morning || '07:30';
+}
+let prefsT = null;
+function savePrefs() {
+  clearTimeout(prefsT);
+  prefsT = setTimeout(async () => {
+    const sub = await pushSub(); if (!sub) return;
+    try { await vapi('/vigie/push/prefs', 'PUT', { endpoint: sub.endpoint, prefs: readPrefs() }); note($('#nMsg'), 'Réglages enregistrés.', true); setTimeout(() => { $('#nMsg').hidden = true; }, 1500); }
+    catch (e) { note($('#nMsg'), e.message, false); }
+  }, 400);
+}
+async function vapi(u, method, body) {
+  const r = await fetch(u, { method: method || 'GET', headers: body ? { 'Content-Type': 'application/json', 'X-Vigie': '1' } : {}, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || ('Erreur ' + r.status));
+  return d;
+}
+async function loadPush() {
+  const panel = $('#nPanel');
+  panel.hidden = ME.guest || !(can('events') || can('live'));
+  if (panel.hidden) return;
+  const hint = $('#nHint'), on = $('#nOn');
+  $('#nMsg').hidden = true;
+  if (!PUSH_OK || !window.isSecureContext) {
+    on.hidden = true; $('#nTest').hidden = $('#nOff').hidden = true; $('#nPrefs').hidden = true; $('#nState').textContent = '';
+    hint.textContent = isIOS() && !standalone()
+      ? 'Sur iPhone et iPad : ouvre Spyglass dans Safari, touche Partager puis « Sur l’écran d’accueil », et active les notifications depuis l’icône Spyglass.'
+      : 'Ce navigateur ne permet pas les notifications' + (window.isSecureContext ? '.' : ' sans connexion sécurisée (https).');
+    return;
+  }
+  const sub = await pushSub();
+  let st = { subscribed: false, prefs: {} };
+  if (sub) { try { st = await vapi('/vigie/push/prefs?endpoint=' + encodeURIComponent(sub.endpoint)); } catch (e) {} }
+  const active = !!sub && st.subscribed;
+  on.hidden = active; $('#nTest').hidden = $('#nOff').hidden = !active; $('#nPrefs').hidden = !active;
+  $('#nState').textContent = active ? '· activées' : (Notification.permission === 'denied' ? '· bloquées' : '');
+  hint.textContent = active
+    ? 'Une notification arrive avec la photo quand Frigate signale quelque chose ; la toucher ouvre Spyglass.'
+    : Notification.permission === 'denied'
+      ? 'Les notifications sont bloquées pour ce site : autorise-les dans les réglages du navigateur, puis recharge la page.'
+      : 'Reçois une notification avec la photo quand Frigate repère quelqu’un, réglable par caméra et par horaire.';
+  if (active) showPrefs(st.prefs);
+}
+async function pushOn() {
+  try {
+    if ((await Notification.requestPermission()) !== 'granted') { note($('#nMsg'), 'Notifications refusées par le navigateur.', false); loadPush(); return; }
+    const reg = await swReady();
+    const { key } = await vapi('/vigie/push/key');
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      const raw = atob(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - key.length % 4) % 4));
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) });
+    }
+    await vapi('/vigie/push/subscribe', 'POST', { subscription: sub.toJSON(), prefs: { severity: 'alert', cameras: [] }, device: deviceName() });
+    await loadPush(); note($('#nMsg'), 'Notifications activées sur cet appareil.', true);
+  } catch (e) { note($('#nMsg'), 'Activation impossible : ' + e.message, false); }
+}
+async function pushOff() {
+  const sub = await pushSub();
+  if (sub) { try { await vapi('/vigie/push/subscribe', 'DELETE', { endpoint: sub.endpoint }); } catch (e) {} try { await sub.unsubscribe(); } catch (e) {} }
+  loadPush();
+}
+async function pushTest() {
+  const sub = await pushSub(); if (!sub) return;
+  try { await vapi('/vigie/push/test', 'POST', { endpoint: sub.endpoint }); note($('#nMsg'), 'Notification de test envoyée.', true); }
+  catch (e) { note($('#nMsg'), e.message, false); }
+}
+function wirePush() {
+  $('#nOn').onclick = pushOn; $('#nOff').onclick = pushOff; $('#nTest').onclick = pushTest;
+  ['#nSev', '#nFrom', '#nTo', '#nAway', '#nMorningOn', '#nMorning'].forEach((id) => { $(id).addEventListener('change', savePrefs); });
+  // le service worker sert aussi à ouvrir Spyglass depuis une notification
+  if (PUSH_OK && !ME.guest) swReady().catch(() => {});
+}
+
 async function loadAccounts() {
+  loadPush();
   $('#acMe').textContent = ME.user || '';
   $('#acAdmin').hidden = ME.role !== 'admin';
   if (ME.role !== 'admin') return;
@@ -2790,7 +3300,7 @@ function suspendLive() {
   cams.forEach((id) => { const t = tiles[id]; if (pip && pip.t === t) return; if (t.player) { t.player.stop(); t.player = null; } });
 }
 function go() {
-  const want = (location.hash || '#' + firstAllowedRoute()).slice(1);
+  const want = (location.hash || '#' + firstAllowedRoute()).slice(1).split('?')[0];
   let nr = ROUTES[want] ? want : 'live';
   if (!can(ROUTE_FEATURE[nr])) nr = firstAllowedRoute();
   if (nr === route) return;
@@ -2798,13 +3308,13 @@ function go() {
   document.querySelectorAll('.view').forEach((v) => { v.hidden = v.id !== 'v-' + nr; });
   document.querySelectorAll('a[data-route]').forEach((a) => { a.classList.toggle('on', a.dataset.route === nr); if (a.dataset.route === nr) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   $('#pageTitle').textContent = ROUTES[nr];
-  document.title = ROUTES[nr] + ' — ' + ((window.VIGIE && window.VIGIE.title) || 'Vigie');
+  document.title = ROUTES[nr] + ' — ' + ((window.VIGIE && window.VIGIE.title) || 'Spyglass');
   app.classList.toggle('r-live', nr === 'live');
   if (nr !== 'live' && editing) setEditing(false);
   if (prev === 'recordings') stopRec('');
   clearInterval(sysTimer);
   if (nr === 'live') layout(); else suspendLive();
-  if (nr === 'events') loadEvents();
+  if (nr === 'events') { if (/[?&]nuit=1/.test(location.hash)) { EV.night = true; EV.sev = ''; } loadEvents(); }
   if (nr === 'recordings') initRec();
   if (nr === 'explore') loadExplore(false);
   if (nr === 'exports') loadExports();
@@ -2815,8 +3325,9 @@ function wireScreens() {
   // Événements
   camOptions($('#evCam'), true);
   $('#evDay').max = dayStr(new Date());
-  $('#evDay').onchange = (e) => { if (e.target.value) { EV.day = e.target.value; loadEvents(); } };
-  document.querySelectorAll('[data-day]').forEach((b) => { b.onclick = () => { EV.day = shiftDay(EV.day, Number(b.dataset.day)); loadEvents(); }; });
+  $('#evDay').onchange = (e) => { if (e.target.value) { EV.day = e.target.value; EV.night = false; loadEvents(); } };
+  document.querySelectorAll('[data-day]').forEach((b) => { b.onclick = () => { EV.day = shiftDay(EV.day, Number(b.dataset.day)); EV.night = false; loadEvents(); }; });
+  $('#evNight').onclick = () => { EV.night = !EV.night; if (EV.night) EV.sev = ''; loadEvents(); };
   $('#evCam').onchange = (e) => { EV.cam = e.target.value; loadEvents(); };
   document.querySelectorAll('#evSev button').forEach((b) => { b.onclick = () => { EV.sev = b.dataset.sev; loadEvents(); }; });
   $('#evUnseen').onchange = (e) => { EV.unseen = e.target.checked; loadEvents(); };
@@ -2838,6 +3349,9 @@ function wireScreens() {
   $('#exLabel').onchange = (e) => { EX.label = e.target.value; loadExplore(false); };
   $('#exSnap').onchange = (e) => { EX.snap = e.target.checked; loadExplore(false); };
   $('#exMore').onclick = () => loadExplore(true);
+  $('#exSearch').onsubmit = (e) => { e.preventDefault(); EX.q = $('#exQ').value.trim(); loadExplore(false); };
+  $('#exQ').addEventListener('search', () => { if (!$('#exQ').value.trim() && EX.q) { EX.q = ''; loadExplore(false); } });
+  $('#exQ').addEventListener('input', () => { if (!$('#exQ').value.trim() && EX.q) { EX.q = ''; loadExplore(false); } });
   const per = () => { EX.from = $('#exFrom').value; EX.to = $('#exTo').value; EX.h1 = $('#exH1').value; EX.h2 = $('#exH2').value; loadExplore(false); };
   ['#exFrom', '#exTo', '#exH1', '#exH2'].forEach((id) => { $(id).onchange = per; });
   document.querySelectorAll('[data-exq]').forEach((b) => {
@@ -2869,7 +3383,7 @@ function wireScreens() {
 // ---------- boot ----------
 async function boot() {
   const conf = window.VIGIE || {};
-  if (conf.title) { document.title = conf.title; document.querySelector('.brand').lastChild.textContent = conf.title; }
+  if (conf.title) { document.title = conf.title; document.querySelector('.brand .bname').firstChild.textContent = conf.title; }
   $('#stVigie').textContent = conf.version || 'dev';
   try { ME = await fetch('/auth/me', { cache: 'no-store' }).then((r) => r.json()); } catch (e) {}
   if (ME.auth && !ME.user) { location.href = '/login.html'; return; }
@@ -2881,7 +3395,29 @@ async function boot() {
   cams = Object.keys(cfg.cameras).filter((id) => cfg.cameras[id].enabled !== false);
   cams.forEach((id) => { const c = cfg.cameras[id]; names[id] = c.friendly_name || id.replace(/_/g, ' ').replace(/^./, (x) => x.toUpperCase()); });
   cams.forEach((id) => { const d = cfg.cameras[id].detect || {}; if (d.width > 0 && d.height > 0) RATIO[id] = d.width / d.height; });
-  load();
+  let remote;
+  if (syncable()) remote = await fetchLayout();
+  load(remote);
+  if (remote !== undefined && syncable()) {
+    remoteReady = true;
+    if (remote === null) pushLayout();   // première fois : les vues de ce navigateur partent dans le profil
+    window.addEventListener('pagehide', () => { if (pushT) pushLayout(true); });
+    // Retour sur l'onglet : reprendre une modification faite sur un autre appareil
+    document.addEventListener('visibilitychange', async () => {
+      if (document.hidden || editing || pushT) return;
+      const r = await fetchLayout();
+      if (r && JSON.stringify(shared(r)) !== JSON.stringify(shared(S))) { load(r); try { localStorage.setItem(lkey(), JSON.stringify(S)); } catch (e) {} if (route === 'live') layout(); }
+    });
+  }
+  if (KIOSK.on) {
+    app.classList.add('kiosk');
+    if (KIOSK.view && S.views[KIOSK.view]) S.current = KIOSK.view;
+    if (KIOSK.vigil) S.rotate = { on: true, sec: (S.rotate && S.rotate.sec) || 20 };
+    // appui long (2 s) dans le coin en haut à gauche : quitter le kiosque jusqu'au prochain chargement
+    let kt = null;
+    document.addEventListener('pointerdown', (e) => { if (e.clientX < 60 && e.clientY < 60) kt = setTimeout(() => { KIOSK.on = false; app.classList.remove('kiosk'); headerShow(); }, 2000); }, true);
+    document.addEventListener('pointerup', () => clearTimeout(kt), true);
+  }
   grid.addEventListener('loadedmetadata', (e) => { const t = e.target.closest && e.target.closest('.tile'); if (t) learnRatio(t.dataset.id, e.target.videoWidth, e.target.videoHeight); }, true);
   grid.addEventListener('load', (e) => { const t = e.target.tagName === 'IMG' && e.target.closest('.tile'); if (t) learnRatio(t.dataset.id, e.target.naturalWidth, e.target.naturalHeight); }, true);
   // Plein écran du navigateur (cache onglets et favoris, y compris en plein écran macOS)
@@ -2907,6 +3443,11 @@ async function boot() {
   $('#tplSel').onchange = (e) => { if (e.target.value) applyTemplate(e.target.value); e.target.value = ''; };
   $('#packBtn').onclick = () => { compact(view()); save(); layout(); };
   $('#ebFs').onclick = () => $('#fsBtn').click();
+  $('#kioskBtn').onclick = async () => {
+    const b = $('#kioskBtn'), url = kioskLink();
+    try { await navigator.clipboard.writeText(url); b.textContent = 'Lien copié ✓'; } catch (e) { window.prompt('Lien kiosque de cette vue :', url); }
+    setTimeout(() => { b.textContent = 'Lien kiosque'; }, 2000);
+  };
   $('#ebFs').hidden = $('#fsBtn').hidden;
   $('#ebTog').onclick = () => { const m = $('#editBar').classList.toggle('min'); $('#ebTog').setAttribute('aria-label', m ? 'Déplier la barre' : 'Replier la barre'); };
   $('#fillBtn').onclick = () => { S.fill = !S.fill; save(); layout(); };
@@ -2936,12 +3477,16 @@ async function boot() {
   $('#delView').onclick = () => { if (Object.keys(S.views).length < 2) return; delete S.views[S.current]; S.current = Object.keys(S.views)[0]; save(); layout(); };
   $('#fullClose').onclick = closeFull;
   wireWatch();
+  wireControls();
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && fullId) closeFull(); });
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { measure(); }).observe(grid);
   window.addEventListener('resize', measure);
   PORTRAIT.addEventListener('change', () => { if (route === 'live') layout(); });
   applyRights();
   wireAccounts();
+  wirePush();
+  wireSettings();
+  wirePresence();
   wireScreens();
   go();
   headerAutoHide();

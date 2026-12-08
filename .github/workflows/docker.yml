@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # étiquettes nécessaires au numéro de version
 
       - uses: docker/setup-qemu-action@v3
 
@@ -60,10 +62,10 @@ jobs:
           [ "$(code -b jar localhost:8080/)" = 200 ]          || { echo "page refusée avec session"; exit 1; }
           [ "$(code -b jar localhost:8080/api/version)" = 502 ] || { echo "proxy /api avec session KO"; exit 1; }
           curl -s -b jar localhost:8080/auth/me | grep -q '"user":"test"' || { echo "/auth/me KO"; exit 1; }
-          # Export : accepté depuis la page Vigie (en-tête Origin du même site), refusé depuis un autre site
-          [ "$(code -b jar -X POST -H 'Origin: http://localhost:8080' -H 'Content-Type: application/json' -d '{}' localhost:8080/api/export/entree/start/1/end/2)" = 502 ] || { echo "export refusé depuis Vigie"; exit 1; }
+          # Export : accepté depuis la page Spyglass (en-tête Origin du même site), refusé depuis un autre site
+          [ "$(code -b jar -X POST -H 'Origin: http://localhost:8080' -H 'Content-Type: application/json' -d '{}' localhost:8080/api/export/entree/start/1/end/2)" = 502 ] || { echo "export refusé depuis Spyglass"; exit 1; }
           [ "$(code -b jar -X POST -H 'Origin: https://pirate.example' -H 'Content-Type: application/json' -d '{}' localhost:8080/api/export/entree/start/1/end/2)" = 403 ] || { echo "export accepté depuis un autre site"; exit 1; }
-          # Même un administrateur ne peut pas piloter Frigate (config, redémarrage) via Vigie
+          # Même un administrateur ne peut pas piloter Frigate (config, redémarrage) via Spyglass
           [ "$(code -b jar -X POST localhost:8080/api/restart)" = 403 ] || { echo "admin : redémarrage Frigate accepté"; exit 1; }
           [ "$(code -b jar -X PUT localhost:8080/api/config/set)" = 403 ] || { echo "admin : modification de config acceptée"; exit 1; }
           curl -s -D - -o /dev/null localhost:8080/login.html | grep -qi '^content-security-policy:' || { echo "CSP absente"; exit 1; }
@@ -135,15 +137,44 @@ jobs:
           H=$(curl -s -D - -o /dev/null -b jar 'localhost:8080/blur/files/entree_20260101_000000_test.mp4?dl=1')
           echo "$H" | grep -qi '^content-type: video/mp4'                    || { echo "téléchargement flouté : pas une vidéo : $H"; exit 1; }
           echo "$H" | grep -qi '^content-disposition: attachment'             || { echo "téléchargement flouté : pas en pièce jointe"; exit 1; }
+          # Service local : dispositions du profil, maison (Home Assistant), sauvegarde, caméras motorisées
+          [ "$(code -b jar -X PUT -H 'Content-Type: application/json' -d '{"layout":{"views":{"Tout":{"cols":12}}}}' localhost:8080/vigie/layouts)" = 200 ] || { echo "dispositions : enregistrement KO"; exit 1; }
+          curl -s -b jar localhost:8080/vigie/layouts | grep -q '"Tout"'                 || { echo "dispositions : relecture KO"; exit 1; }
+          curl -s -b jar2 localhost:8080/vigie/layouts | grep -q '"layout": null'        || { echo "dispositions : partagées entre comptes"; exit 1; }
+          [ "$(code localhost:8080/vigie/layouts)" = 401 ]                                 || { echo "dispositions sans session"; exit 1; }
+          curl -s -b jar localhost:8080/vigie/presence | grep -q '"state": "home"'       || { echo "maison : état KO"; exit 1; }
+          [ "$(code -X POST -H 'Authorization: Bearer faux' -d '{"state":"away"}' localhost:8080/hook/presence)" = 401 ] || { echo "maison : jeton non vérifié"; exit 1; }
+          TOK=$(curl -s -b jar localhost:8080/vigie/presence/token | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+          [ "$(code -X POST -H "Authorization: Bearer $TOK" -d '{"state":"away"}' localhost:8080/hook/presence)" = 200 ] || { echo "maison : Home Assistant KO"; exit 1; }
+          curl -s -b jar2 localhost:8080/vigie/presence | grep -q '"state": "away"'      || { echo "maison : état non partagé"; exit 1; }
+          [ "$(code -b jar2 localhost:8080/vigie/presence/token)" = 403 ]                  || { echo "maison : jeton lisible par un utilisateur"; exit 1; }
+          curl -s -b jar localhost:8080/vigie/backup | grep -q '"users.conf"'             || { echo "sauvegarde KO"; exit 1; }
+          [ "$(code -b jar2 localhost:8080/vigie/backup)" = 403 ]                          || { echo "sauvegarde lisible par un utilisateur"; exit 1; }
+          [ "$(code -b jar2 -X POST -H 'Content-Type: application/json' -d '{"cmd":"stop"}' localhost:8080/vigie/ptz/entree)" = 403 ] || { echo "caméra motorisée pilotable sans droit"; exit 1; }
+          curl -s -b jar localhost:8080/vigie/push/key | grep -q '"key"'                  || { echo "notifications : clé KO"; exit 1; }
+          curl -s -b jar localhost:8080/sw.js | grep -q 'showNotification'                || { echo "service worker absent"; exit 1; }
           docker exec vigie-test vigie-passwd --list
           echo 'nouveau-motdepasse' | docker exec -i vigie-test vigie-passwd test
           [ "$(code -b jar localhost:8080/api/config)" = 401 ] || { echo "session non invalidée"; exit 1; }
           echo "Tous les tests de connexion sont passés."
 
+      # Numéro de version affiché dans l'interface : l'étiquette (1.1.0), ou la dernière étiquette
+      # suivie du nombre de modifications depuis (1.1.0+3.abc1234) pour une image de la branche principale
+      - id: ver
+        run: |
+          if [ "${GITHUB_REF#refs/tags/v}" != "$GITHUB_REF" ]; then v="${GITHUB_REF#refs/tags/v}"
+          else d=$(git describe --tags --match 'v*' 2>/dev/null || true)
+            if [ -n "$d" ]; then v=$(echo "${d#v}" | sed -E 's/-([0-9]+)-g([0-9a-f]+)$/+\1.\2/'); else v="dev-$(git rev-parse --short HEAD)"; fi
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"; echo "Version : $v"
+
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/vigie
+          # spyglass ; vigie (ancien nom) reste publié pour les installations existantes
+          images: |
+            ghcr.io/${{ github.repository_owner }}/spyglass
+            ghcr.io/${{ github.repository_owner }}/vigie
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=semver,pattern={{version}}
@@ -157,6 +188,6 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: VIGIE_VERSION=${{ steps.meta.outputs.version }}
+          build-args: VIGIE_VERSION=${{ steps.ver.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vigie — service local de floutage (écoute uniquement sur 127.0.0.1, derrière nginx et ses contrôles d'accès).
+"""Spyglass — service local de floutage (écoute uniquement sur 127.0.0.1, derrière nginx et ses contrôles d'accès).
 
   GET    /jobs              liste des demandes (les plus récentes d'abord)
   POST   /jobs   JSON       { "export": "<id d'export Frigate>", "faces": true, "plates": true }

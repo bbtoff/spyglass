@@ -171,6 +171,38 @@ __REALIP__
         client_max_body_size 1m;
     }
 
+    # Service Spyglass : dispositions, notifications, maison, caméras motorisées, sauvegarde
+    location /vigie/ {
+        auth_request /auth/check;
+        auth_request_set $vigie_u $upstream_http_x_vigie_user;
+        auth_request_set $vigie_r $upstream_http_x_vigie_role;
+        auth_request_set $vigie_c $upstream_http_x_vigie_cams;
+        auth_request_set $vigie_f $upstream_http_x_vigie_features;
+        proxy_pass http://127.0.0.1:8098/;
+        proxy_http_version 1.1;
+        proxy_set_header X-Vigie-User $vigie_u;
+        proxy_set_header X-Vigie-Role $vigie_r;
+        proxy_set_header X-Vigie-Cams $vigie_c;
+        proxy_set_header X-Vigie-Features $vigie_f;
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
+        proxy_set_header Origin "";
+        proxy_read_timeout 30s;
+        client_max_body_size 8m;
+    }
+    # Home Assistant : mode absent / présent (jeton dans l'en-tête Authorization, pas de session)
+    location = /hook/presence {
+        limit_req zone=vigie_login burst=5 nodelay;
+        limit_req_status 429;
+        limit_except POST { deny all; }
+        proxy_pass http://127.0.0.1:8098/hook/presence;
+        proxy_http_version 1.1;
+        proxy_set_header X-Vigie-User "";
+        proxy_set_header X-Vigie-Role "";
+        proxy_set_header Cookie "";
+        client_max_body_size 4k;
+    }
+
     location /live/ {
         auth_request /auth/check;
         proxy_pass __FRIGATE_URL__/live/;

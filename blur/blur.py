@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vigie — floutage des visages et des plaques d'immatriculation dans une vidéo.
+"""Spyglass — floutage des visages et des plaques d'immatriculation dans une vidéo.
 
 Détection (OpenCV, modèles de l'OpenCV Model Zoo, licence Apache 2.0 / MIT) :
   - visages      : YuNet ; en plus, par prudence, le haut de chaque personne repérée par YOLOX
@@ -32,7 +32,7 @@ FACE_MODEL = os.path.join(MODELS, 'face_detection_yunet_2023mar.onnx')
 OBJ_MODEL = os.path.join(MODELS, 'object_detection_yolox_2022nov.onnx')
 TEXT_MODEL = os.path.join(MODELS, 'text_detection_en_ppocrv3_2023may.onnx')
 
-# Puissance de calcul (réglée dans Vigie > Système) : nombre de cœurs et préréglage d'encodage
+# Puissance de calcul (réglée dans Spyglass > Système) : nombre de cœurs et préréglage d'encodage
 THREADS = int(os.environ.get('VIGIE_THREADS', '0') or 0)          # 0 = tous les cœurs
 PRESET = os.environ.get('VIGIE_PRESET', 'veryfast')
 if THREADS > 0:

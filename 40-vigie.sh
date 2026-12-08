@@ -1,22 +1,27 @@
 #!/bin/sh
-# Génère la config nginx de Vigie à partir des variables d'environnement et de /config.
+# Génère la config nginx de Spyglass à partir des variables d'environnement et de /config.
 set -e
 
+# Nouveaux noms des variables (SPYGLASS_*) ; les anciens (VIGIE_*) restent acceptés
+for _v in TITLE AUTH BLUR USER PASSWORD; do
+  eval "if [ -n \"\${SPYGLASS_$_v+x}\" ]; then VIGIE_$_v=\"\$SPYGLASS_$_v\"; fi"
+done
+
 if [ -z "$FRIGATE_URL" ]; then
-  echo "vigie: ERREUR - la variable FRIGATE_URL est obligatoire (ex: http://192.168.0.2:5000)" >&2
+  echo "spyglass: ERREUR - la variable FRIGATE_URL est obligatoire (ex: http://192.168.0.2:5000)" >&2
   exit 1
 fi
 FRIGATE_URL="${FRIGATE_URL%/}"
 case "$FRIGATE_URL" in
   http://*|https://*) ;;
-  *) echo "vigie: ERREUR - FRIGATE_URL doit commencer par http:// ou https://" >&2; exit 1 ;;
+  *) echo "spyglass: ERREUR - FRIGATE_URL doit commencer par http:// ou https://" >&2; exit 1 ;;
 esac
 
 # --- dossier de configuration persistant ---
 CONF=/config
 mkdir -p "$CONF"
 if ! grep -qs " $CONF " /proc/mounts; then
-  echo "vigie: ATTENTION - /config n'est pas monté : les comptes seront perdus à la recréation du conteneur."
+  echo "spyglass: ATTENTION - /config n'est pas monté : les comptes seront perdus à la recréation du conteneur."
 fi
 USERS="$CONF/users.conf"
 PERMS="$CONF/permissions.json"
@@ -35,40 +40,40 @@ SECRET_FILE="$CONF/.session-key"
 if [ ! -s "$SECRET_FILE" ]; then
   head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$SECRET_FILE"
   chmod 600 "$SECRET_FILE"
-  echo "vigie: nouvelle clé de session créée"
+  echo "spyglass: nouvelle clé de session créée"
 fi
 SECRET=$(cat "$SECRET_FILE")
 
-# Ancienne méthode : VIGIE_USER / VIGIE_PASSWORD créent le compte s'il n'existe pas encore
+# Ancienne méthode : SPYGLASS_USER / SPYGLASS_PASSWORD créent le compte s'il n'existe pas encore
 if [ -n "$VIGIE_USER" ] && [ -n "$VIGIE_PASSWORD" ]; then
   if grep -q "^$VIGIE_USER:" "$USERS"; then
-    echo "vigie: le compte \"$VIGIE_USER\" existe déjà ; VIGIE_PASSWORD est ignoré (utilise vigie-passwd pour le changer)"
+    echo "spyglass: le compte \"$VIGIE_USER\" existe déjà ; SPYGLASS_PASSWORD est ignoré (utilise spyglass-passwd pour le changer)"
   else
     printf '%s\n' "$VIGIE_PASSWORD" | vigie-passwd "$VIGIE_USER" >/dev/null && \
-      echo "vigie: compte \"$VIGIE_USER\" créé à partir des variables. Conseil : vide maintenant VIGIE_PASSWORD."
+      echo "spyglass: compte \"$VIGIE_USER\" créé à partir des variables. Conseil : vide maintenant SPYGLASS_PASSWORD."
   fi
 elif [ -n "$VIGIE_USER" ] || [ -n "$VIGIE_PASSWORD" ]; then
-  echo "vigie: ATTENTION - VIGIE_USER et VIGIE_PASSWORD doivent être remplis ensemble ; ignorés"
+  echo "spyglass: ATTENTION - SPYGLASS_USER et SPYGLASS_PASSWORD doivent être remplis ensemble ; ignorés"
 fi
 
 ACCOUNTS=$(grep -c ':pbkdf2-sha256\$' "$USERS" || true)
 case "${VIGIE_AUTH:-on}" in
   off|OFF|false|0)
     AUTH=off
-    echo "vigie: ATTENTION - connexion désactivée (VIGIE_AUTH=off) : interface ouverte à tout le réseau" ;;
+    echo "spyglass: ATTENTION - connexion désactivée (SPYGLASS_AUTH=off) : interface ouverte à tout le réseau" ;;
   *)
     AUTH=on
     if [ "$ACCOUNTS" -eq 0 ]; then
-      echo "vigie: aucun compte. Crée-en un : console du conteneur -> vigie-passwd <nom>"
+      echo "spyglass: aucun compte. Crée-en un : console du conteneur -> spyglass-passwd <nom>"
     else
-      echo "vigie: connexion obligatoire ($ACCOUNTS compte(s))"
+      echo "spyglass: connexion obligatoire ($ACCOUNTS compte(s))"
     fi ;;
 esac
 
 # Proxys de confiance (adresses dont on accepte l'en-tête X-Forwarded-For)
 REALIP=""
 for net in $(echo "${TRUSTED_PROXIES:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}" | tr ',' ' '); do
-  case "$net" in *[!0-9a-fA-F.:/]*|"") echo "vigie: TRUSTED_PROXIES : valeur ignorée ($net)"; continue ;; esac
+  case "$net" in *[!0-9a-fA-F.:/]*|"") echo "spyglass: TRUSTED_PROXIES : valeur ignorée ($net)"; continue ;; esac
   REALIP="${REALIP}    set_real_ip_from ${net};\n"
 done
 
@@ -91,4 +96,4 @@ chmod 640 /etc/nginx/conf.d/default.conf
 json() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'; }
 printf 'window.VIGIE = { title: "%s", version: "%s" };\n' "$(json "${VIGIE_TITLE:-}")" "$(json "${VIGIE_VERSION:-dev}")" > /usr/share/nginx/html/config.js
 
-echo "vigie: Frigate = $FRIGATE_URL"
+echo "spyglass: Frigate = $FRIGATE_URL"

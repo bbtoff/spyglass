@@ -1,10 +1,10 @@
 #!/bin/sh
-# Gestion des comptes Vigie (mots de passe hachés PBKDF2-SHA256 dans /config/users.conf)
+# Gestion des comptes Spyglass (mots de passe hachés PBKDF2-SHA256 dans /config/users.conf)
 #
-#   vigie-passwd <nom> [--role admin|user]
+#   spyglass-passwd <nom> [--role admin|user]
 #                                 crée le compte (admin par défaut) ou change son mot de passe
-#   vigie-passwd --delete <nom>   supprime le compte
-#   vigie-passwd --list           liste les comptes
+#   spyglass-passwd --delete <nom>   supprime le compte
+#   spyglass-passwd --list           liste les comptes
 #
 # Sans terminal (script), le mot de passe est lu sur l'entrée standard.
 set -e

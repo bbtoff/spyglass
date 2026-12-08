@@ -1,6 +1,6 @@
 FROM nginx:1.27
 
-LABEL org.opencontainers.image.title="Vigie" \
+LABEL org.opencontainers.image.title="Spyglass for Frigate" \
       org.opencontainers.image.description="Interface alternative pour Frigate NVR : grille de caméras personnalisable" \
       net.unraid.docker.webui="http://[IP]:[PORT:80]/"
 
@@ -12,10 +12,10 @@ ENV VIGIE_VERSION="${VIGIE_VERSION}" \
     VIGIE_BLUR="on" \
     TRUSTED_PROXIES="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
 
-# openssl : calcul des empreintes PBKDF2 par vigie-passwd
+# openssl : calcul des empreintes PBKDF2 par spyglass-passwd
 # python3 + OpenCV + ffmpeg : floutage des visages et des plaques dans les exports
 RUN apt-get update \
- && apt-get install -y --no-install-recommends openssl python3 python3-pip ffmpeg ca-certificates \
+ && apt-get install -y --no-install-recommends openssl python3 python3-pip python3-cryptography ffmpeg ca-certificates \
  && pip3 install --no-cache-dir --break-system-packages "opencv-python-headless>=4.10,<5" "numpy<2.3" \
  && apt-get purge -y python3-pip && apt-get autoremove -y && rm -rf /var/lib/apt/lists/* /root/.cache \
  && sed -i '1i load_module modules/ngx_http_js_module.so;' /etc/nginx/nginx.conf \
@@ -27,15 +27,21 @@ ADD https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/obje
 ADD https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/text_detection_ppocr/text_detection_en_ppocrv3_2023may.onnx /opt/vigie/models/
 COPY blur/ /opt/vigie/blur/
 COPY 41-vigie-blur.sh /docker-entrypoint.d/41-vigie-blur.sh
+# Service local : dispositions, notifications (Web Push), maison, caméras motorisées, sauvegarde
+COPY svc/ /opt/vigie/svc/
+COPY 42-vigie-svc.sh /docker-entrypoint.d/42-vigie-svc.sh
 
 COPY default.conf.in auth.js headers.conf /etc/vigie/
 COPY 40-vigie.sh /docker-entrypoint.d/40-vigie.sh
 COPY vigie-passwd /usr/local/bin/vigie-passwd
+# même outil sous son nouveau nom
+RUN ln -s vigie-passwd /usr/local/bin/spyglass-passwd
 COPY html/ /usr/share/nginx/html/
 # Lecteur HLS pour les enregistrements et les événements
 ADD https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js /usr/share/nginx/html/hls.min.js
-RUN chmod 755 /docker-entrypoint.d/40-vigie.sh /docker-entrypoint.d/41-vigie-blur.sh /usr/local/bin/vigie-passwd \
- && chmod 644 /opt/vigie/models/* /opt/vigie/blur/* \
+RUN chmod 755 /docker-entrypoint.d/40-vigie.sh /docker-entrypoint.d/41-vigie-blur.sh /docker-entrypoint.d/42-vigie-svc.sh /usr/local/bin/vigie-passwd \
+ && chmod 644 /opt/vigie/models/* /opt/vigie/blur/* /opt/vigie/svc/* \
+ && python3 -c "import cryptography; print('cryptography', cryptography.__version__)" \
  && python3 -c "import cv2, numpy; assert hasattr(cv2, 'FaceDetectorYN'); print('OpenCV', cv2.__version__)" \
  && chmod 644 /etc/vigie/* /usr/share/nginx/html/hls.min.js \
  && touch /usr/share/nginx/html/config.js
