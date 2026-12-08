@@ -1,5 +1,15 @@
 # À faire — prochaines mises à jour
 
+## Direct
+
+- [ ] **Dispositions enregistrées dans le profil** : les vues (grille, tailles, caméras masquées,
+  disposition portrait, réglages Remplir / Vidéo / Images) sont gardées sur le serveur avec le compte,
+  et plus seulement dans le navigateur. On les retrouve sur un autre navigateur, un autre ordinateur
+  ou après avoir vidé le cache.
+  - à la première connexion, les vues déjà présentes dans le navigateur sont envoyées au profil
+  - une modification faite ailleurs est reprise au prochain chargement de la page
+  - les accès temporaires gardent leur vue réduite à la caméra partagée
+
 ## Enregistrements
 
 - [ ] **Zoom dans la vidéo**, comme dans les tuiles du direct : molette ou pincement pour zoomer,
@@ -17,6 +27,8 @@
 
 - [x] Floutage des exports : éditeur (zones, points clés, suivi, propositions automatiques)
 - [x] Documentation : présentation (README) et installation / configuration (docs/INSTALLATION.md)
+- [x] Direct : format de chaque caméra respecté, bouton « Remplir », plein écran (touche F),
+  modification de la disposition sans décalage, grille jusqu'à 48 colonnes
 
 ## Idées
 
