@@ -471,9 +471,11 @@ class H(BaseHTTPRequestHandler):
     def who(self):
         u = self.headers.get('X-Vigie-User') or ''
         role = self.headers.get('X-Vigie-Role') or ''
-        if not u:   # connexion désactivée (VIGIE_AUTH=off) : un seul profil partagé
-            return {'user': 'local', 'role': 'admin', 'guest': False, 'admin': True,
-                    'cams': [], 'features': FEATURES}
+        if not u:
+            # connexion désactivée (SPYGLASS_AUTH=off) : un seul profil partagé ; sinon, identité manquante = refus
+            if (self.headers.get('X-Vigie-Auth') or '') == 'off':
+                return {'user': 'local', 'role': 'admin', 'guest': False, 'admin': True, 'cams': [], 'features': FEATURES}
+            return None
         return {'user': u, 'role': role, 'guest': role == 'guest', 'admin': role == 'admin',
                 'cams': [c for c in (self.headers.get('X-Vigie-Cams') or '').split(',') if c],
                 'features': [f for f in (self.headers.get('X-Vigie-Features') or '').split(',') if f]}
@@ -485,6 +487,8 @@ class H(BaseHTTPRequestHandler):
             if path == '/hook/presence' and method == 'POST':
                 return self.hook()
             w = self.who()
+            if w is None:
+                return self.j(401, {'error': 'Session inconnue.'})
             if path == '/layouts':
                 if w['guest'] or not NAME_RE.match(w['user'].lstrip('~')):
                     return self.j(403, {'error': 'Réservé aux comptes.'})

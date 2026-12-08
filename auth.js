@@ -262,14 +262,21 @@ function check(r) {
   // (pas de modification de configuration, de redémarrage, etc. depuis Internet)
   const rights = rightsOf(s.name, s.role);
   rights.guest = s.role === 'guest';
-  if (!allowedRequest(r, rights)) { r.return(403); return; }
-  // Identité transmise au service local de Spyglass (nginx remplace toujours ces en-têtes)
-  r.headersOut['X-Vigie-User'] = s.name;
-  r.headersOut['X-Vigie-Role'] = s.role || 'user';
-  r.headersOut['X-Vigie-Cams'] = rights.cameras.join(',');
-  r.headersOut['X-Vigie-Features'] = rights.features.join(',');
-  r.return(204);
+  r.return(allowedRequest(r, rights) ? 204 : 403);
 }
+
+// Identité du compte transmise au service local (js_set, évalué dans la requête elle-même ;
+// nginx remplace toujours ces en-têtes, le visiteur ne peut pas les fournir)
+function ident(r) {
+  if (authOff(r)) return null;
+  const s = session(r); if (!s) return null;
+  const rights = rightsOf(s.name, s.role);
+  return { user: s.name, role: s.role || 'user', cams: rights.cameras.join(','), features: rights.features.join(',') };
+}
+function identUser(r) { const i = ident(r); return i ? i.user : ''; }
+function identRole(r) { const i = ident(r); return i ? i.role : ''; }
+function identCams(r) { const i = ident(r); return i ? i.cams : ''; }
+function identFeatures(r) { const i = ident(r); return i ? i.features : ''; }
 
 // auth_request des pages de l'interface : une session valide suffit
 function sessionCheck(r) {
@@ -613,4 +620,4 @@ function history(r) {
   json(r, 200, { updated: h.updated || null, step: 60, cams });
 }
 
-export default { check, sessionCheck, login, logout, me, status, users, guests, guestOpen, journalGet, sample, history, headerFilter, bodyFilter };
+export default { check, sessionCheck, identUser, identRole, identCams, identFeatures, login, logout, me, status, users, guests, guestOpen, journalGet, sample, history, headerFilter, bodyFilter };

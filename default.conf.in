@@ -2,6 +2,10 @@ js_path /etc/vigie;
 js_import auth from auth.js;
 js_var $vigie_secret __SECRET__;
 js_var $vigie_auth __AUTH__;
+js_set $vigie_u auth.identUser;
+js_set $vigie_r auth.identRole;
+js_set $vigie_c auth.identCams;
+js_set $vigie_f auth.identFeatures;
 js_fetch_timeout 10s;
 __RESOLVER__
 
@@ -174,16 +178,13 @@ __REALIP__
     # Service Spyglass : dispositions, notifications, maison, caméras motorisées, sauvegarde
     location /vigie/ {
         auth_request /auth/check;
-        auth_request_set $vigie_u $upstream_http_x_vigie_user;
-        auth_request_set $vigie_r $upstream_http_x_vigie_role;
-        auth_request_set $vigie_c $upstream_http_x_vigie_cams;
-        auth_request_set $vigie_f $upstream_http_x_vigie_features;
         proxy_pass http://127.0.0.1:8098/;
         proxy_http_version 1.1;
         proxy_set_header X-Vigie-User $vigie_u;
         proxy_set_header X-Vigie-Role $vigie_r;
         proxy_set_header X-Vigie-Cams $vigie_c;
         proxy_set_header X-Vigie-Features $vigie_f;
+        proxy_set_header X-Vigie-Auth $vigie_auth;
         proxy_set_header Authorization "";
         proxy_set_header Cookie "";
         proxy_set_header Origin "";
@@ -199,6 +200,7 @@ __REALIP__
         proxy_http_version 1.1;
         proxy_set_header X-Vigie-User "";
         proxy_set_header X-Vigie-Role "";
+        proxy_set_header X-Vigie-Auth "";
         proxy_set_header Cookie "";
         client_max_body_size 4k;
     }
