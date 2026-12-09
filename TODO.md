@@ -8,6 +8,8 @@
 
 ## Fait
 
+- [x] Frises : aperçu de l'image au survol ou en glissant, sauts ±10 s / ±1 min, événement précédent / suivant,
+  vitesses jusqu'à 16× dans le direct, raccourcis ← → (Maj : 1 min) et [ ]
 - [x] Nouveau nom : **Spyglass for Frigate** (anciennement Vigie)
 - [x] Dispositions enregistrées dans le profil (réglages d'affichage propres à chaque écran)
 - [x] Recherche par description (recherche sémantique de Frigate)

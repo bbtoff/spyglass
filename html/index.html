@@ -220,6 +220,11 @@ nav:not(.tabbar) a.ext{margin-top:12px;color:var(--muted);font-size:13px}
 .tl-track b{position:absolute;top:18px;height:14px;border-radius:2px;min-width:3px}
 .tl-head{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;pointer-events:none}
 .tl-sel{position:absolute;top:18px;bottom:4px;background:rgba(245,165,36,.18);border-left:2px solid var(--accent);border-right:2px solid var(--accent);pointer-events:none}
+.tl-prev{position:absolute;bottom:calc(100% + 34px);transform:translateX(-50%);width:256px;aspect-ratio:16/9;background:#0A0C0E;border:1px solid #3A434C;border-radius:8px;overflow:hidden;pointer-events:none;z-index:6;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+.tl-prev img{width:100%;height:100%;object-fit:cover;display:block}
+.tl-prev.none img{visibility:hidden}.tl-prev.none::after{content:"Pas d’enregistrement";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8A949D;font-size:13px}
+.tl-prev.wait img{opacity:.55}
+.jumps{display:flex;gap:4px;align-items:center}.jumps .btn{padding:6px 10px;font-size:13px}
 .tl-tip{position:absolute;top:-28px;transform:translateX(-50%);background:#E6EAEE;color:#0E1114;font-size:12px;padding:2px 6px;border-radius:4px;pointer-events:none;white-space:nowrap}
 .legend{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
 .legend i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-left:8px}
@@ -488,7 +493,13 @@ a[data-route][hidden]{display:none!important}
         <div class="seg" role="group" aria-label="Vitesse" id="recSpeed">
           <button data-rate="1">1×</button><button data-rate="2">2×</button><button data-rate="4">4×</button><button data-rate="8">8×</button><button data-rate="16">16×</button>
         </div>
-        <button class="btn" id="recBack">−10 s</button><button class="btn" id="recFwd">+10 s</button>
+        <div class="jumps" role="group" aria-label="Se déplacer dans l'enregistrement">
+          <button class="btn" data-rj="prev" title="Événement précédent ( [ )">⏮</button>
+          <button class="btn" data-rj="-60" title="Reculer d'une minute (Maj + ←)">−1 min</button>
+          <button class="btn" id="recBack" title="Reculer de 10 s (←)">−10 s</button><button class="btn" id="recFwd" title="Avancer de 10 s (→)">+10 s</button>
+          <button class="btn" data-rj="60" title="Avancer d'une minute (Maj + →)">+1 min</button>
+          <button class="btn" data-rj="next" title="Événement suivant ( ] )">⏭</button>
+        </div>
       </div>
       <div class="recwrap">
         <div class="recgrid" id="recGrid">
@@ -742,7 +753,16 @@ a[data-route][hidden]{display:none!important}
     <div class="fbrow">
       <button class="btn" id="fLive" aria-pressed="true"><span class="dot" style="background:#FF5A5A"></span>Direct</button>
       <span class="mono" id="fClock">En direct</span>
-      <span class="muted" id="fHint" style="font-size:12px">Clique sur la frise pour revoir · molette pour zoomer</span>
+      <div class="jumps" role="group" aria-label="Se déplacer dans l'enregistrement">
+        <button class="btn" data-fj="prev" title="Événement précédent ( [ )">⏮</button>
+        <button class="btn" data-fj="-60" title="Reculer d'une minute (Maj + ←)">−1 min</button>
+        <button class="btn" data-fj="-10" title="Reculer de 10 s (←)">−10 s</button>
+        <button class="btn" data-fj="10" title="Avancer de 10 s (→)">+10 s</button>
+        <button class="btn" data-fj="60" title="Avancer d'une minute (Maj + →)">+1 min</button>
+        <button class="btn" data-fj="next" title="Événement suivant ( ] )">⏭</button>
+      </div>
+      <div class="seg" role="group" aria-label="Vitesse de relecture" id="fRate"><button data-frate="1" aria-pressed="true">1×</button><button data-frate="2">2×</button><button data-frate="4">4×</button><button data-frate="8">8×</button><button data-frate="16">16×</button></div>
+      <span class="muted" id="fHint" style="font-size:12px">Survole ou glisse sur la frise pour voir · clic pour revoir</span>
       <button class="btn" id="fExport" hidden title="Crée un export d'une minute avant à une minute après ce moment">Exporter ces 2 minutes</button>
       <button class="btn" id="fExportGo" hidden>Ouvrir les exports</button>
       <div class="seg" role="group" aria-label="Zoom de la frise" style="margin-left:auto"><button data-fz="out" aria-label="Dézoomer">−</button><button data-fz="in" aria-label="Zoomer">+</button><button data-fz="all">24 h</button></div>
@@ -1408,8 +1428,43 @@ function openFull(id) {
 }
 function closeFull() { talkStop(); $('#fPtz').hidden = true; ltStop(); if (fullPlayer) fullPlayer.stop(); fullPlayer = null; fullId = null; $('#full').classList.remove('on'); spot.auto = false; spot.rotFull = false; $('#fullAuto').hidden = true; applySound(); }
 
+// ---------- aperçu au survol de la frise ----------
+// En survolant la frise (ou en y glissant le doigt), l'image enregistrée à cet instant s'affiche
+// au-dessus : on retrouve un passage sans lancer la lecture. Une seule image demandée à la fois.
+function tlPreview(tl, camFn, spansFn) {
+  const box = document.createElement('div'); box.className = 'tl-prev'; box.hidden = true;
+  box.innerHTML = '<img alt="">'; tl.appendChild(box);
+  const img = box.querySelector('img');
+  let busy = false, want = null, last = null, timer = null;
+  const load = () => {
+    if (busy || want == null) return;
+    const w = want, cam = camFn(); want = null; if (!cam || w === last) return;
+    busy = true; last = w; box.classList.add('wait');
+    img.onload = img.onerror = () => { busy = false; box.classList.remove('wait'); load(); };
+    img.src = '/api/' + encodeURIComponent(cam) + '/recordings/' + w + '/snapshot.jpg?height=180';
+  };
+  return {
+    show(w, f, now) {
+      if (!can('recordings') || !camFn()) return;
+      const rec = (spansFn() || []).some((x) => w >= x.s && w <= x.e);
+      box.hidden = false; box.style.left = (Math.max(0.09, Math.min(0.91, f)) * 100) + '%';
+      box.classList.toggle('none', !rec);
+      clearTimeout(timer); if (!rec) return;
+      want = Math.round(w);
+      if (now) load(); else timer = setTimeout(load, 90);   // survol : on attend que la souris ralentisse
+    },
+    hide() { clearTimeout(timer); want = null; box.hidden = true; }
+  };
+}
+// Événement précédent / suivant : début du passage, avec 3 s d'avance
+function evJump(reviews, cur, dir) {
+  const st = reviews.map((r) => r.start_time);
+  const t = dir > 0 ? st.find((x) => x > cur + 1) : st.filter((x) => x < cur - 4).pop();
+  return t == null ? null : t - 3;
+}
+
 // ---------- frise en plein écran : revoir les dernières 24 h sans quitter le direct ----------
-const LT = { cam: null, A: 0, L: 86400, vA: null, vL: null, segs: [], spans: [], reviews: [], map: [], ctl: null, video: null, end: 0, seq: 0, down: false };
+const LT = { cam: null, A: 0, L: 86400, vA: null, vL: null, segs: [], spans: [], reviews: [], map: [], ctl: null, video: null, end: 0, seq: 0, down: false, rate: 1 };
 const ltA = () => (LT.vA == null ? LT.A : LT.vA), ltL = () => (LT.vL == null ? LT.L : LT.vL);
 async function ltOpen(cam) {
   ltStop(); LT.cam = cam; LT.vA = LT.vL = null;
@@ -1480,9 +1535,27 @@ function ltPlay(w, mp4) {
   $('#fullStage').prepend(v); LT.video = v;
   LT.ctl = attachVideo(v, mp4 ? clipUrl(cam, start, end) : vodUrl(cam, start, end), () => { if (!mp4) ltPlay(ltCur() || start, true); else $('#fClock').textContent = 'Vidéo indisponible pour ce moment.'; });
   v.addEventListener('timeupdate', () => ltHead(ltCur()));
+  v.addEventListener('loadedmetadata', () => { v.playbackRate = LT.rate; });
   v.addEventListener('ended', () => { if (mp4 && LT.end < Date.now() / 1000 - 5) ltPlay(LT.end + 0.5, true); });
   v.play().catch(() => {});
   ltLiveUi(false); ltHead(start);
+}
+// Sauts dans la relecture (depuis le direct : on part de maintenant)
+function ltJump(d) {
+  if (!LT.cam || !can('recordings')) return;
+  const now = Date.now() / 1000, cur = ltCur();
+  let w;
+  if (d === 'prev' || d === 'next') { w = evJump(LT.reviews, cur == null ? now : cur, d === 'next' ? 1 : -1); if (w == null) return; }
+  else w = (cur == null ? now : cur) + Number(d);
+  if (w >= now - 3) { if (cur != null) ltBackToLive(); return; }
+  w = Math.max(LT.A, w);
+  const t = LT.video ? mapWT(LT.map, w) : null;
+  if (t != null) { LT.video.currentTime = t; ltHead(w); LT.video.play().catch(() => {}); }
+  else ltPlay(w);
+}
+function ltRate(r) {
+  LT.rate = r; if (LT.video) LT.video.playbackRate = r;
+  document.querySelectorAll('#fRate [data-frate]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.frate) === r)));
 }
 function ltBackToLive() {
   ltStop(); ltLiveUi(true);
@@ -1505,20 +1578,31 @@ function wireLiveTimeline() {
     if (pts.size === 2) { LT.down = false; const [x1, x2] = [...pts.values()], r = tl.getBoundingClientRect(); pinch = { dist: Math.max(20, Math.abs(x1 - x2)), L: ltL(), w: ltA() + ((x1 + x2) / 2 - r.left) / r.width * ltL() }; return; }
     LT.down = true;
   });
+  const prev = tlPreview(tl, () => LT.cam, () => LT.spans);
   tl.addEventListener('pointermove', (e) => {
     const { w, f } = wAt(e); tip.hidden = false; tip.style.left = (f * 100) + '%'; tip.textContent = fmtTime(w);
+    if (!pinch) prev.show(w, f, LT.down);
     if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e.clientX);
     if (pinch && pts.size === 2) { const [x1, x2] = [...pts.values()], r = tl.getBoundingClientRect(), fx = ((x1 + x2) / 2 - r.left) / r.width; const nL = Math.max(300, Math.min(LT.L, pinch.L * pinch.dist / Math.max(20, Math.abs(x1 - x2)))); ltSetView(pinch.w - fx * nL, nL); }
   });
-  tl.addEventListener('pointerleave', () => { if (!LT.down) tip.hidden = true; });
+  tl.addEventListener('pointerleave', () => { if (!LT.down) { tip.hidden = true; prev.hide(); } });
   const end = (e, cancel) => {
     pts.delete(e.pointerId);
-    if (pinch) { if (pts.size < 2) pinch = null; LT.down = false; return; }
-    if (!LT.down) return; LT.down = false; tip.hidden = true;
+    if (pinch) { if (pts.size < 2) pinch = null; LT.down = false; prev.hide(); return; }
+    if (!LT.down) return; LT.down = false; tip.hidden = true; prev.hide();
     if (!cancel) ltPlay(wAt(e).w);
   };
   tl.addEventListener('pointerup', (e) => end(e, false));
   tl.addEventListener('pointercancel', (e) => end(e, true));
+  document.querySelectorAll('[data-fj]').forEach((b) => { b.onclick = () => ltJump(b.dataset.fj); });
+  document.querySelectorAll('[data-frate]').forEach((b) => { b.onclick = () => ltRate(Number(b.dataset.frate)); });
+  // Clavier en plein écran : ← → 10 s, Maj + ← → 1 min, [ ] événement précédent / suivant
+  document.addEventListener('keydown', (e) => {
+    if (!fullId || $('#fBar').hidden || e.metaKey || e.ctrlKey || e.altKey || (e.target.closest && e.target.closest('input,select,textarea'))) return;
+    const k = e.key;
+    if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); ltJump((k === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 60 : 10)); }
+    else if (k === '[' || k === ']') { e.preventDefault(); ltJump(k === ']' ? 'next' : 'prev'); }
+  });
   $('#fExport').onclick = async () => {
     const b = $('#fExport'), w = ltCur(); if (w == null || !LT.cam) return;
     const s0 = Math.floor(w - 60), e0 = Math.ceil(Math.min(Date.now() / 1000 - 2, w + 60));
@@ -2415,8 +2499,28 @@ function wireRecordings() {
   const tl = $('#recTl'), tip = $('#recTip');
   const wAt = (e) => { const r = tl.getBoundingClientRect(); const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); return { w: vA() + f * vL(), f }; };
   let down = false;
-  tl.addEventListener('pointermove', (e) => { const { w, f } = wAt(e); tip.hidden = false; tip.style.left = (f * 100) + '%'; tip.textContent = fmtTime(w); if (down) updateHead(w); });
-  tl.addEventListener('pointerleave', () => { if (!down) tip.hidden = true; });
+  const prev = tlPreview(tl, () => REC.cam, () => REC.spans);
+  tl.addEventListener('pointermove', (e) => { const { w, f } = wAt(e); tip.hidden = false; tip.style.left = (f * 100) + '%'; tip.textContent = fmtTime(w); if (!pinch) prev.show(w, f, down); if (down) updateHead(w); });
+  tl.addEventListener('pointerleave', () => { if (!down) { tip.hidden = true; prev.hide(); } });
+  tl.addEventListener('pointerup', () => prev.hide());
+  tl.addEventListener('pointercancel', () => prev.hide());
+  const recJump = (d) => {
+    const cur = curWall();
+    if (d === 'prev' || d === 'next') {
+      const w = evJump(REC.reviews, cur == null ? (d === 'next' ? recA() : recA() + recL()) : cur, d === 'next' ? 1 : -1);
+      if (w != null) seekWall(Math.max(recA(), w));
+      return;
+    }
+    if (cur == null) return;
+    seekWall(Math.max(recA(), Math.min(Date.now() / 1000 - 2, cur + Number(d))));
+  };
+  document.querySelectorAll('[data-rj]').forEach((b) => { b.onclick = () => recJump(b.dataset.rj); });
+  document.addEventListener('keydown', (e) => {
+    if (route !== 'recordings' || fullId || e.metaKey || e.ctrlKey || e.altKey || (e.target.closest && e.target.closest('input,select,textarea,#recTl'))) return;
+    const k = e.key;
+    if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); recJump((k === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 60 : 10)); }
+    else if (k === '[' || k === ']') { e.preventDefault(); recJump(k === ']' ? 'next' : 'prev'); }
+  });
   // Zoom de la frise : molette (autour du curseur), défilement horizontal pour se déplacer,
   // pincement à deux doigts sur écran tactile
   tl.addEventListener('wheel', (e) => {
@@ -2467,7 +2571,7 @@ function wireRecordings() {
   });
   tl.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault();
-    const w = curWall() || recA(); seekWall(w + (e.key === 'ArrowRight' ? 60 : -60));
+    const w = curWall() || recA(); seekWall(w + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 60 : 10));
   });
   $('#recEvents').addEventListener('click', (e) => { const b = e.target.closest('button[data-w]'); if (b) seekWall(Number(b.dataset.w)); });
   $('#recIn').onclick = () => { const w = curWall(); if (w) { REC.inT = Math.floor(w); if (REC.outT && REC.outT <= REC.inT) REC.outT = null; renderSel(); } };

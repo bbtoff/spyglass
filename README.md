@@ -58,7 +58,9 @@ agrandie dans la PiP ; on le déplace et on le redimensionne directement sur la 
 
 ![Enregistrements](docs/recordings.png)
 
-Frise de 24 h zoomable, zoom dans la vidéo, lecture de 1× à 16×, création d'exports.
+Frise de 24 h zoomable avec **aperçu de l'image au survol** (on retrouve un passage sans lancer la lecture),
+sauts de 10 s / 1 min et d'un événement à l'autre (aussi au clavier : ← →, Maj, [ ]), zoom dans la vidéo,
+lecture de 1× à 16×, création d'exports.
 
 **Recherche par description** dans Explorer : « camion blanc », « personne avec un sac », « livreur »
 (recherche sémantique de Frigate).

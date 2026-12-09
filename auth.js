@@ -211,6 +211,8 @@ function allowedRequest(r, rights) {
     if (path === '/api/exports') return has('exports');
     if ((m = path.match(/^\/api\/([A-Za-z0-9_-]+)\/latest\.(webp|jpg)$/))) return has('live') && camOk(m[1]);
     if ((m = path.match(/^\/api\/([A-Za-z0-9_-]+)\/recordings$/))) return has('recordings') && camOk(m[1]);
+    // image enregistrée à un instant précis (aperçu au survol de la frise)
+    if ((m = path.match(/^\/api\/([A-Za-z0-9_-]+)\/recordings\/\d{9,11}(\.\d+)?\/snapshot\.jpg$/))) return has('recordings') && camOk(m[1]);
     if ((m = path.match(/^\/api\/([A-Za-z0-9_-]+)\/start\/[\d.]+\/end\/[\d.]+\/clip\.mp4$/))) return playback && camOk(m[1]);
     if ((m = path.match(/^\/vod\/([A-Za-z0-9_-]+)\/start\/[\d.]+\/end\/[\d.]+\/[A-Za-z0-9._-]+$/))) return playback && camOk(m[1]);
     if (path === '/live/mse/api/ws') return has('live') && camOk(String(query.src || ''));
