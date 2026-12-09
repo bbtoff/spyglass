@@ -220,6 +220,16 @@ nav:not(.tabbar) a.ext{margin-top:12px;color:var(--muted);font-size:13px}
 .tl-track b{position:absolute;top:18px;height:14px;border-radius:2px;min-width:3px}
 .tl-head{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;pointer-events:none}
 .tl-sel{position:absolute;top:18px;bottom:4px;background:rgba(245,165,36,.18);border-left:2px solid var(--accent);border-right:2px solid var(--accent);pointer-events:none}
+.gbar{position:sticky;bottom:0;z-index:15;margin-top:10px;padding:10px 12px 12px;border-radius:12px;background:rgba(14,17,20,.94);backdrop-filter:blur(6px);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.gbar[hidden]{display:none}
+.app.editing .gbar{display:none}
+.tile .gprev{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0A0C0E;z-index:1;pointer-events:none}
+#grid.fill .tile .gprev{object-fit:cover}
+.tile .gprev.none{display:none}
+.tile.replay .dot{background:#6B7580!important}
+.tile .stage video.gv{width:100%;height:100%;object-fit:contain;background:#000}
+#grid.fill .tile .stage video.gv{object-fit:cover}
+#gBtn[aria-pressed=true]{background:var(--accent);color:#16120A;border-color:var(--accent)}
 .tl-prev{position:absolute;bottom:calc(100% + 34px);transform:translateX(-50%);width:256px;aspect-ratio:16/9;background:#0A0C0E;border:1px solid #3A434C;border-radius:8px;overflow:hidden;pointer-events:none;z-index:6;box-shadow:0 10px 30px rgba(0,0,0,.55)}
 .tl-prev img{width:100%;height:100%;object-fit:cover;display:block}
 .tl-prev.none img{visibility:hidden}.tl-prev.none::after{content:"Pas d’enregistrement";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8A949D;font-size:13px}
@@ -263,6 +273,14 @@ nav .status{margin-top:0}
 nav .whoami{margin-top:auto}
 .tabbar,.mobileonly{display:none!important}
 @media (max-width: 768px){
+  .gbar{bottom:calc(60px + env(safe-area-inset-bottom));padding:8px;gap:6px}
+  .gbar .fbrow{gap:6px}
+  .gbar .btn,.gbar .seg button{padding:5px 8px;font-size:12px;min-height:0}
+  .gbar .seg{padding:2px}
+  .gbar #gClock{font-size:12px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .gbar .jumps{order:3;width:100%;justify-content:space-between}
+  .gbar #gRate{order:4}
+  .gbar [aria-label="Zoom de la frise"]{order:5}
   .mobileonly{display:flex!important}
   .desktoponly{display:none!important}
   nav[aria-label="Navigation principale"]{display:none}
@@ -440,6 +458,7 @@ a[data-route][hidden]{display:none!important}
         <button class="btn editonly" id="fitBtn" title="Donne à chaque tuile de la vue le format de sa caméra, en gardant sa largeur">Ajuster aux formats</button>
         <div class="seg editonly" role="group" aria-label="Finesse de la grille" id="cols"><span class="lbl">Grille</span></div>
         <button class="btn editonly" id="resetBtn">Réinitialiser</button>
+        <button class="btn" id="gBtn" aria-pressed="false" title="Revoir les dernières 24 h sur toutes les caméras affichées"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>Revoir</span></button>
         <button class="btn desktoponly" id="fsBtn" hidden aria-pressed="false" title="Plein écran sans les onglets ni la barre du navigateur (touche F)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span>Plein écran</span></button>
         <button class="btn desktoponly" id="editBtn" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>Modifier la disposition</span></button>
       </div>
@@ -454,6 +473,27 @@ a[data-route][hidden]{display:none!important}
     </div>
 
     <section id="grid" aria-label="Grille de caméras"></section>
+    <div class="gbar" id="gBar" hidden>
+      <div class="fbrow">
+        <button class="btn" id="gLive" aria-pressed="true"><span class="dot" style="background:#FF5A5A"></span>Direct</button>
+        <span class="mono" id="gClock">En direct</span>
+        <div class="jumps" role="group" aria-label="Se déplacer dans l'enregistrement">
+          <button class="btn" data-gj="prev" title="Événement précédent ( [ )">⏮</button>
+          <button class="btn" data-gj="-60" title="Reculer d'une minute (Maj + ←)">−1 min</button>
+          <button class="btn" data-gj="-10" title="Reculer de 10 s (←)">−10 s</button>
+          <button class="btn" data-gj="10" title="Avancer de 10 s (→)">+10 s</button>
+          <button class="btn" data-gj="60" title="Avancer d'une minute (Maj + →)">+1 min</button>
+          <button class="btn" data-gj="next" title="Événement suivant ( ] )">⏭</button>
+        </div>
+        <div class="seg" role="group" aria-label="Vitesse de relecture" id="gRate"><button data-grate="1" aria-pressed="true">1×</button><button data-grate="2">2×</button><button data-grate="4">4×</button><button data-grate="8">8×</button><button data-grate="16">16×</button></div>
+        <span class="muted desktoponly" style="font-size:12px">Survole la frise : chaque caméra montre ce moment · clic pour revoir</span>
+        <div class="seg" role="group" aria-label="Zoom de la frise" style="margin-left:auto"><button data-gz="out" aria-label="Dézoomer">−</button><button data-gz="in" aria-label="Zoomer">+</button><button data-gz="all">24 h</button></div>
+      </div>
+      <div class="timeline" id="gTl" aria-label="Frise des 24 dernières heures, toutes caméras">
+        <div class="tl-clip"><div class="tl-hours" id="gHours"></div><div class="tl-track" id="gTrack"></div><div class="tl-head" id="gHead" hidden></div></div>
+        <div class="tl-tip mono" id="gTip" hidden></div>
+      </div>
+    </div>
     <div id="screenLine" aria-hidden="true"><span>Bas de l’écran en plein écran</span></div>
     <div id="editBar" role="toolbar" aria-label="Modifier la disposition">
       <div class="ebRow">
@@ -1346,6 +1386,7 @@ function placeScreenLine() {
   ln.querySelector('span').textContent = fs ? 'Bas de l’écran' : 'Bas de l’écran en plein écran';
 }
 function layout() {
+  if (GR.w != null && GR.cams.join() !== shownIds(view()).join()) grLive(true);
   const v = view();
   ensurePos(v);
   measure();
@@ -1357,7 +1398,7 @@ function layout() {
     // Sur mobile, seules les tuiles visibles à l'écran sont lues
     if (isMobile() && t.visible === false) { if (t.player && !(pip && pip.t === t)) { t.player.stop(); t.player = null; } return; }
     const mode = curMode();
-    if (route === 'live' && (!t.player || t.mode !== mode)) { if (t.player) t.player.stop(); t.mode = mode; t.player = mountPlayer(t.stage, id, mode, t.setState); t.setState('connect'); }
+    if (route === 'live' && !GR.players[id] && (!t.player || t.mode !== mode)) { if (t.player) t.player.stop(); t.mode = mode; t.player = mountPlayer(t.stage, id, mode, t.setState); t.setState('connect'); }
     tileCaps(id);
   });
   applySound();
@@ -1461,6 +1502,169 @@ function evJump(reviews, cur, dir) {
   const st = reviews.map((r) => r.start_time);
   const t = dir > 0 ? st.find((x) => x > cur + 1) : st.filter((x) => x < cur - 4).pop();
   return t == null ? null : t - 3;
+}
+
+// ---------- frise sous la grille : revoir les dernières 24 h sur toutes les caméras affichées ----------
+// Survol / glisser : chaque tuile montre l'image enregistrée à cet instant. Relâcher : toutes les caméras
+// rejouent ensemble à partir de ce moment (recalées toutes les 2 s sur la première).
+const GR = { open: false, A: 0, L: 86400, vA: null, vL: null, cams: [], segs: {}, spans: {}, union: [], reviews: [], players: {}, w: null, rate: 1, seq: 0, down: false, sync: null, prev: {} };
+const grA = () => (GR.vA == null ? GR.A : GR.vA), grL = () => (GR.vL == null ? GR.L : GR.vL);
+async function grOpen(on) {
+  GR.open = on; $('#gBar').hidden = !on; $('#gBtn').setAttribute('aria-pressed', String(on));
+  if (!on) { grLive(); return; }
+  const now = Date.now() / 1000, seq = ++GR.seq, cams = shownIds(view());
+  GR.A = now - 86400; GR.L = 86400; GR.vA = GR.vL = null; GR.cams = cams; GR.segs = {}; GR.spans = {}; GR.union = []; GR.reviews = [];
+  grRender();
+  try {
+    const all = await Promise.all(cams.map((c) => api('/api/' + encodeURIComponent(c) + '/recordings?after=' + Math.floor(GR.A) + '&before=' + Math.ceil(now)).catch(() => [])));
+    const revs = can('events') ? await api('/api/review?cameras=' + encodeURIComponent(cams.join(',')) + '&after=' + Math.floor(GR.A) + '&before=' + Math.ceil(now) + '&limit=1000').catch(() => []) : [];
+    if (seq !== GR.seq) return;
+    cams.forEach((c, i) => { GR.segs[c] = (all[i] || []).slice().sort((x, y) => x.start_time - y.start_time); GR.spans[c] = mergeSpans(GR.segs[c]); });
+    GR.union = mergeSpans([].concat(...cams.map((c) => GR.segs[c])).sort((x, y) => x.start_time - y.start_time));
+    GR.reviews = (revs || []).filter((r) => cams.includes(r.camera)).sort((x, y) => x.start_time - y.start_time);
+  } catch (e) {}
+  grRender();
+}
+function grSetView(a, L) {
+  L = Math.max(300, Math.min(GR.L, L)); a = Math.max(GR.A, Math.min(GR.A + GR.L - L, a));
+  if (L >= GR.L - 1) GR.vA = GR.vL = null; else { GR.vA = a; GR.vL = L; }
+  grRender();
+}
+function grRender() {
+  const a = grA(), L = grL(), pct = (w) => Math.max(-1, Math.min(101, (w - a) / L * 100)), st = tlStep(L);
+  let hrs = '';
+  for (let w = Math.ceil(a / st) * st; w <= a + L; w += st) { const d = new Date(w * 1000); hrs += '<span style="left:' + ((w - a) / L * 100) + '%">' + (st >= 3600 ? pad(d.getHours()) + 'h' : pad(d.getHours()) + ':' + pad(d.getMinutes())) + '</span>'; }
+  $('#gHours').innerHTML = hrs;
+  $('#gTrack').innerHTML = GR.union.filter((x) => x.e >= a && x.s <= a + L).map((x) => '<i style="left:' + pct(x.s) + '%;width:' + Math.max(0.05, pct(x.e) - pct(x.s)) + '%"></i>').join('') +
+    GR.reviews.filter((r) => (r.end_time || Date.now() / 1000) >= a && r.start_time <= a + L).map((r) => '<b title="' + esc(fmtTime(r.start_time) + ' ' + camName(r.camera) + ' · ' + (r.data.objects || []).map(lbl).join(', ')) + '" style="left:' + pct(r.start_time) + '%;width:' + Math.max(0.15, pct(r.end_time || Date.now() / 1000) - pct(r.start_time)) + '%;background:' + (r.severity === 'alert' ? 'var(--accent)' : '#4C9AFF') + '"></b>').join('');
+  grHead(grCur());
+}
+function grMaster() { const c = GR.cams.find((x) => GR.players[x] && GR.players[x].map.length); return c ? GR.players[c] : null; }
+function grCur() { const m = grMaster(); return m ? mapTW(m.map, m.v.currentTime) : (GR.w != null ? GR.w : null); }
+function grHead(w) {
+  const h = $('#gHead');
+  if (w == null || GR.w == null) { h.hidden = true; return; }
+  if (GR.vL != null && !GR.down && w > grA() + grL() && w - (grA() + grL()) < 30) { grSetView(w - grL() * 0.1, grL()); return; }
+  h.hidden = w < grA() || w > grA() + grL(); h.style.left = ((w - grA()) / grL() * 100) + '%';
+  $('#gClock').textContent = 'Relecture · ' + fmtDate(w) + ' ' + fmtTime(w);
+}
+function grStopCam(cam) {
+  const p = GR.players[cam]; if (!p) return;
+  if (p.ctl) p.ctl.destroy(); p.v.remove(); delete GR.players[cam];
+}
+function grPlayCam(cam, w, mp4) {
+  const t = tiles[cam]; if (!t) return;
+  const segs = (GR.segs[cam] || []).filter((x) => x.end_time > w);
+  grStopCam(cam);
+  if (t.player) { t.player.stop(); t.player = null; }
+  t.stage.querySelectorAll('video,img:not(.gprev)').forEach((n) => n.remove());
+  t.el.classList.add('replay');
+  const v = document.createElement('video'); v.className = 'gv'; v.muted = true; v.playsInline = true; v.autoplay = true;
+  t.stage.prepend(v);
+  const p = GR.players[cam] = { v, map: [], ctl: null, end: 0 };
+  if (!segs.length) { t.setState && t.setState('offline'); return; }
+  const now = Date.now() / 1000, start = Math.floor(Math.max(w, segs[0].start_time)), end = mp4 ? Math.min(now, start + MP4_CHUNK) : now;
+  p.map = buildMap(segs, start, end); p.end = end;
+  p.ctl = attachVideo(v, mp4 ? clipUrl(cam, start, end) : vodUrl(cam, start, end), () => { if (!mp4 && GR.players[cam] === p) grPlayCam(cam, start, true); });
+  v.addEventListener('loadedmetadata', () => { v.playbackRate = GR.rate; });
+  v.addEventListener('ended', () => { if (mp4 && GR.players[cam] === p && p.end < Date.now() / 1000 - 5) grPlayCam(cam, p.end + 0.5, true); });
+  v.addEventListener('timeupdate', () => { if (grMaster() === p) grHead(mapTW(p.map, v.currentTime)); });
+  v.play().catch(() => {});
+  if (t.setState) t.setState('live');
+}
+function grPlay(w) {
+  GR.w = w; GR.cams = shownIds(view());
+  GR.cams.forEach((c) => grPlayCam(c, w));
+  grLiveUi(false); grHead(w);
+  clearInterval(GR.sync);
+  GR.sync = setInterval(() => {   // recaler les caméras sur la première
+    const m = grMaster(); if (!m || m.v.paused) return;
+    const w0 = mapTW(m.map, m.v.currentTime); if (w0 == null) return;
+    GR.cams.forEach((c) => { const p = GR.players[c]; if (!p || p === m || !p.map.length) return; const t = mapWT(p.map, w0); if (t != null && Math.abs(p.v.currentTime - t) > 1.5) p.v.currentTime = t; });
+  }, 2000);
+}
+function grJump(d) {
+  const now = Date.now() / 1000, cur = GR.w != null ? grCur() : null;
+  let w;
+  if (d === 'prev' || d === 'next') { w = evJump(GR.reviews, cur == null ? now : cur, d === 'next' ? 1 : -1); if (w == null) return; }
+  else w = (cur == null ? now : cur) + Number(d);
+  if (w >= now - 3) { if (GR.w != null) grLive(); return; }
+  w = Math.max(GR.A, w);
+  if (GR.vL != null && (w < grA() || w > grA() + grL())) grSetView(w - grL() / 2, grL());
+  if (GR.w == null) { grPlay(w); return; }
+  GR.w = w;
+  GR.cams.forEach((c) => { const p = GR.players[c]; const t = p && p.map.length ? mapWT(p.map, w) : null; if (t != null) { p.v.currentTime = t; p.v.play().catch(() => {}); } else grPlayCam(c, w); });
+  grHead(w);
+}
+function grRate(r) {
+  GR.rate = r; Object.values(GR.players).forEach((p) => { p.v.playbackRate = r; });
+  document.querySelectorAll('#gRate [data-grate]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.grate) === r)));
+}
+function grLiveUi(live) {
+  $('#gLive').setAttribute('aria-pressed', String(live));
+  if (live) { $('#gClock').textContent = 'En direct'; $('#gHead').hidden = true; }
+}
+function grLive(silent) {
+  clearInterval(GR.sync); GR.sync = null;
+  Object.keys(GR.players).forEach((c) => { grStopCam(c); if (tiles[c]) tiles[c].el.classList.remove('replay'); });
+  GR.w = null; grLiveUi(true);
+  if (!silent && route === 'live') layout();
+}
+function grPreview(w, now) {
+  shownIds(view()).forEach((c) => {
+    const t = tiles[c]; if (!t) return;
+    let pr = GR.prev[c];
+    if (!pr) { const img = document.createElement('img'); img.className = 'gprev'; img.alt = ''; pr = GR.prev[c] = { img, busy: false, want: null, last: null };
+      img.onload = img.onerror = () => { pr.busy = false; next(c); }; }
+    if (!pr.img.isConnected) t.stage.appendChild(pr.img);
+    const rec = (GR.spans[c] || []).some((x) => w >= x.s && w <= x.e);
+    pr.img.classList.toggle('none', !rec);
+    if (!rec) return;
+    pr.want = Math.round(w);
+    if (now) next(c);
+  });
+  clearTimeout(GR.prevT); if (!now) GR.prevT = setTimeout(() => shownIds(view()).forEach(next), 110);
+  function next(c) {
+    const pr = GR.prev[c]; if (!pr || pr.busy || pr.want == null || pr.want === pr.last) return;
+    pr.busy = true; pr.last = pr.want;
+    pr.img.src = '/api/' + encodeURIComponent(c) + '/recordings/' + pr.want + '/snapshot.jpg?height=360';
+  }
+}
+function grPreviewOff() { clearTimeout(GR.prevT); Object.values(GR.prev).forEach((pr) => { pr.img.remove(); pr.want = null; pr.last = null; }); }
+function wireGridTimeline() {
+  if (!can('recordings')) { $('#gBtn').hidden = true; return; }
+  $('#gBtn').onclick = () => grOpen(!GR.open);
+  $('#gLive').onclick = () => grLive();
+  document.querySelectorAll('[data-gj]').forEach((b) => { b.onclick = () => grJump(b.dataset.gj); });
+  document.querySelectorAll('[data-grate]').forEach((b) => { b.onclick = () => grRate(Number(b.dataset.grate)); });
+  document.querySelectorAll('[data-gz]').forEach((b) => {
+    b.onclick = () => {
+      if (b.dataset.gz === 'all') { grSetView(GR.A, GR.L); return; }
+      const c = grCur() || (grA() + grL() / 2), k = b.dataset.gz === 'in' ? 0.4 : 2.5, nL = grL() * k;
+      grSetView(c - (c - grA()) / grL() * nL, nL);
+    };
+  });
+  const tl = $('#gTl'), tip = $('#gTip');
+  const wAt = (e) => { const r = tl.getBoundingClientRect(); const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); return { w: grA() + f * grL(), f }; };
+  tl.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) { const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; grSetView(grA() + d / tl.getBoundingClientRect().width * grL(), grL()); return; }
+    const w = wAt(e).w, L = grL(), nL = Math.max(300, Math.min(GR.L, L * Math.exp(e.deltaY * 0.0025)));
+    grSetView(w - (w - grA()) / L * nL, nL);
+  }, { passive: false });
+  tl.addEventListener('pointerdown', (e) => { GR.down = true; try { tl.setPointerCapture(e.pointerId); } catch (x) {} const { w } = wAt(e); grPreview(w, true); });
+  tl.addEventListener('pointermove', (e) => { const { w, f } = wAt(e); tip.hidden = false; tip.style.left = (f * 100) + '%'; tip.textContent = fmtTime(w); grPreview(w, GR.down); });
+  tl.addEventListener('pointerleave', () => { if (!GR.down) { tip.hidden = true; grPreviewOff(); } });
+  const end = (e, cancel) => { if (!GR.down) return; GR.down = false; tip.hidden = true; grPreviewOff(); if (!cancel) grPlay(wAt(e).w); };
+  tl.addEventListener('pointerup', (e) => end(e, false));
+  tl.addEventListener('pointercancel', (e) => end(e, true));
+  // Clavier (frise ouverte, pas de caméra en grand) : ← → 10 s, Maj 1 min, [ ] événement
+  document.addEventListener('keydown', (e) => {
+    if (route !== 'live' || !GR.open || fullId || editing || e.metaKey || e.ctrlKey || e.altKey || (e.target.closest && e.target.closest('input,select,textarea'))) return;
+    const k = e.key;
+    if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); grJump((k === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 60 : 10)); }
+    else if (k === '[' || k === ']') { e.preventDefault(); grJump(k === ']' ? 'next' : 'prev'); }
+  });
 }
 
 // ---------- frise en plein écran : revoir les dernières 24 h sans quitter le direct ----------
@@ -3582,6 +3786,7 @@ async function boot() {
   $('#fullClose').onclick = closeFull;
   wireWatch();
   wireControls();
+  wireGridTimeline();
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && fullId) closeFull(); });
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { measure(); }).observe(grid);
   window.addEventListener('resize', measure);
