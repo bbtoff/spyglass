@@ -79,6 +79,10 @@ jobs:
           [ "$(code -b jar2 localhost:8080/)" = 200 ]                        || { echo "invite : page refusée"; exit 1; }
           [ "$(code -b jar2 localhost:8080/api/entree/latest.webp)" = 502 ]  || { echo "invite : caméra autorisée refusée"; exit 1; }
           [ "$(code -b jar2 localhost:8080/api/garage/latest.webp)" = 403 ]  || { echo "invite : caméra interdite acceptée"; exit 1; }
+          [ "$(code -b jar2 localhost:8080/clips/previews/entree/entree-1.0-2.0.mp4)" = 403 ] || { echo "invite : aperçu sans droit enregistrements accepté"; exit 1; }
+          [ "$(code -b jar localhost:8080/clips/previews/entree/entree-1.0-2.0.mp4)" = 502 ] || { echo "admin : aperçu refusé"; exit 1; }
+          [ "$(code -b jar localhost:8080/api/preview/entree/start/1/end/2)" = 502 ] || { echo "admin : liste des aperçus refusée"; exit 1; }
+          [ "$(code -b jar localhost:8080/clips/previews/entree/../x.mp4)" != 502 ] || { echo "aperçu : chemin détourné accepté"; exit 1; }
           [ "$(code -b jar2 localhost:8080/api/review?cameras=entree)" = 403 ] || { echo "invite : événements sans droit acceptés"; exit 1; }
           [ "$(code -b jar2 -X POST localhost:8080/api/restart)" = 403 ]     || { echo "invite : redémarrage Frigate accepté"; exit 1; }
           [ "$(code -b jar2 localhost:8080/auth/users)" = 403 ]              || { echo "invite : liste des comptes accessible"; exit 1; }

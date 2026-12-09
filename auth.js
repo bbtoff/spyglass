@@ -213,6 +213,9 @@ function allowedRequest(r, rights) {
     if ((m = path.match(/^\/api\/([A-Za-z0-9_-]+)\/recordings$/))) return has('recordings') && camOk(m[1]);
     // image enregistrée à un instant précis (aperçu au survol de la frise)
     if ((m = path.match(/^\/api\/([A-Za-z0-9_-]+)\/recordings\/\d{9,11}(\.\d+)?\/snapshot\.jpg$/))) return has('recordings') && camOk(m[1]);
+    // aperçus basse définition de Frigate (une vidéo par heure) : liste puis fichiers, caméra par caméra
+    if ((m = path.match(/^\/api\/preview\/([A-Za-z0-9_-]+)\/start\/[\d.]+\/end\/[\d.]+$/))) return has('recordings') && camOk(m[1]);
+    if ((m = path.match(/^\/clips\/previews\/([A-Za-z0-9_-]+)\/[A-Za-z0-9._-]+\.mp4$/))) return has('recordings') && camOk(m[1]);
     if ((m = path.match(/^\/api\/([A-Za-z0-9_-]+)\/start\/[\d.]+\/end\/[\d.]+\/clip\.mp4$/))) return playback && camOk(m[1]);
     if ((m = path.match(/^\/vod\/([A-Za-z0-9_-]+)\/start\/[\d.]+\/end\/[\d.]+\/[A-Za-z0-9._-]+$/))) return playback && camOk(m[1]);
     if (path === '/live/mse/api/ws') return has('live') && camOk(String(query.src || ''));

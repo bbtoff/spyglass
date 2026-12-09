@@ -58,7 +58,7 @@ agrandie dans la PiP ; on le déplace et on le redimensionne directement sur la 
 
 ![Enregistrements](docs/recordings.png)
 
-Frise de 24 h zoomable avec **aperçu de l'image au survol** (on retrouve un passage sans lancer la lecture),
+Frise de 24 h zoomable avec **aperçu de l'image au survol** (on retrouve un passage sans lancer la lecture ; fluide grâce aux vidéos d'aperçu basse définition de Frigate 0.14+),
 sauts de 10 s / 1 min et d'un événement à l'autre (aussi au clavier : ← →, Maj, [ ]), zoom dans la vidéo,
 lecture de 1× à 16×, création d'exports.
 
