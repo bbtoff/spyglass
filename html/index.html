@@ -1520,7 +1520,8 @@ function makeScrub(cls, height) {
       want = Math.round(w);
       if (now) load(); else timer = setTimeout(load, 90);   // survol : on attend que la souris ralentisse
     },
-    stop() { clearTimeout(timer); want = null; last = null; }
+    stop() { clearTimeout(timer); want = null; last = null; },
+    unload() { this.stop(); frac = null; v.removeAttribute('src'); delete v.dataset.src; try { v.load(); } catch (e) {} }   // arrête le téléchargement de l'aperçu
   };
 }
 function tlPreview(tl, camFn, spansFn) {
@@ -1582,8 +1583,12 @@ function grRender() {
   grHead(grCur());
 }
 function grMaster() {   // l'horloge commune : la première caméra prête, sinon la première qui charge
-  const ok = (x, ready) => GR.players[x] && GR.players[x].map.length && (!ready || GR.players[x].v.readyState >= 2);
+  const ok = (x, ready) => GR.players[x] && GR.players[x].map.length && (!ready || (GR.players[x].v.readyState >= 2 && !GR.players[x].v.paused));
   const c = GR.cams.find((x) => ok(x, true)) || GR.cams.find((x) => ok(x)); return c ? GR.players[c] : null;
+}
+// Le navigateur met parfois en pause une vidéo muette (économie d'énergie) : on relance les caméras arrêtées
+function grResume() {
+  Object.values(GR.players).forEach((p) => { if (p.v.paused && !p.v.ended && p.v.readyState >= 2) p.v.play().catch(() => {}); });
 }
 function grCur() { const m = grMaster(); return m ? mapTW(m.map, vTime(m.v)) : (GR.w != null ? GR.w : null); }
 function grHead(w) {
@@ -1602,7 +1607,7 @@ function grPlayCam(cam, w, mp4) {
   const segs = (GR.segs[cam] || []).filter((x) => x.end_time > w);
   grStopCam(cam);
   if (t.player) { t.player.stop(); t.player = null; }
-  t.stage.querySelectorAll('video,img:not(.gprev)').forEach((n) => n.remove());
+  t.stage.querySelectorAll(':scope > video, :scope > img').forEach((n) => n.remove());
   t.el.classList.add('replay');
   const v = document.createElement('video'); v.className = 'gv'; v.muted = true; v.playsInline = true; v.autoplay = true;
   t.stage.prepend(v);
@@ -1610,7 +1615,11 @@ function grPlayCam(cam, w, mp4) {
   if (!segs.length) { t.setState && t.setState('offline'); return; }
   const now = Date.now() / 1000, start = Math.floor(Math.max(w, segs[0].start_time)), end = Math.min(now, start + (mp4 ? MP4_CHUNK : VOD_SPAN));
   p.map = buildMap(segs, start, end); p.end = end;
-  p.ctl = attachVideo(v, mp4 ? clipUrl(cam, start, end) : vodUrl(cam, start, end), () => { if (!mp4 && GR.players[cam] === p) grPlayCam(cam, start, true); });
+  p.ctl = attachVideo(v, mp4 ? clipUrl(cam, start, end) : vodUrl(cam, start, end), () => {
+    if (mp4 || GR.players[cam] !== p) return;
+    const pos = (p.map.length ? mapTW(p.map, vTime(v)) : null) || start, again = vodRetry(cam);
+    setTimeout(() => { if (GR.players[cam] === p) grPlayCam(cam, pos, !again); }, again ? 1000 : 0);
+  });
   v.addEventListener('loadedmetadata', () => { v.playbackRate = GR.rate; });
   v.addEventListener('ended', () => { if (GR.players[cam] === p && p.end < Date.now() / 1000 - 5) grPlayCam(cam, p.end + 0.5, mp4); });
   v.addEventListener('timeupdate', () => { if (grMaster() === p && v._want == null) grHead(mapTW(p.map, v.currentTime)); });
@@ -1623,6 +1632,7 @@ function grPlay(w) {
   grLiveUi(false); grHead(w);
   clearInterval(GR.sync);
   GR.sync = setInterval(() => {   // recaler les caméras sur la première
+    grResume();
     const m = grMaster(); if (!m || m.v.paused) return;
     const w0 = mapTW(m.map, m.v.currentTime); if (w0 == null) return;
     GR.cams.forEach((c) => { const p = GR.players[c]; if (!p || p === m || !p.map.length || p.v.readyState < 1 || p.v.seeking || p.v._want != null) return; const t = mapWT(p.map, w0); if (canSeek(p.v, t) && Math.abs(p.v.currentTime - t) > 1.5) p.v.currentTime = t; });
@@ -1665,7 +1675,7 @@ function grPreview(w, now) {
     if (rec) sc.show(c, w, now); else sc.stop();
   });
 }
-function grPreviewOff() { Object.values(GR.prev).forEach((sc) => { sc.stop(); sc.box.remove(); }); }
+function grPreviewOff() { Object.values(GR.prev).forEach((sc) => { sc.unload(); sc.box.remove(); }); }
 function wireGridTimeline() {
   if (!can('recordings')) { $('#gBtn').hidden = true; return; }
   $('#gBtn').onclick = () => grOpen(!GR.open);
@@ -1772,7 +1782,7 @@ function ltPlay(w, mp4) {
   LT.map = buildMap(segs, start, end); LT.end = end; LT.mp4 = !!mp4;
   const v = document.createElement('video'); v.className = 'rv'; v.muted = SOUND !== fullId; v.playsInline = true; v.autoplay = true;
   $('#fullStage').prepend(v); LT.video = v;
-  LT.ctl = attachVideo(v, mp4 ? clipUrl(cam, start, end) : vodUrl(cam, start, end), () => { if (!mp4) ltPlay(ltCur() || start, true); else $('#fClock').textContent = 'Vidéo indisponible pour ce moment.'; });
+  LT.ctl = attachVideo(v, mp4 ? clipUrl(cam, start, end) : vodUrl(cam, start, end), () => { if (!mp4) ltPlay(ltCur() || start, !vodRetry(cam)); else $('#fClock').textContent = 'Vidéo indisponible pour ce moment.'; });
   v.addEventListener('timeupdate', () => ltHead(ltCur()));
   v.addEventListener('loadedmetadata', () => { v.playbackRate = LT.rate; });
   v.addEventListener('ended', () => { if (LT.video === v && LT.end < Date.now() / 1000 - 5) ltPlay(LT.end + 0.5, mp4); });
@@ -2538,7 +2548,7 @@ function xPlay(x, w, mp4) {
   const end = Math.min(limit, start + (mp4 ? MP4_CHUNK : VOD_SPAN));
   x.map = buildMap(segs, start, end); x.end = end; x.mp4 = !!mp4;
   x.ctl = attachVideo(x.v, mp4 ? clipUrl(x.cam, start, end) : vodUrl(x.cam, start, end), () => {
-    if (!mp4) xPlay(x, curWall() || start, true); else xMsg(x, 'Vidéo indisponible pour ce moment.');
+    if (!mp4) xPlay(x, curWall() || start, !vodRetry(x.cam)); else xMsg(x, 'Vidéo indisponible pour ce moment.');
   });
   x.v.addEventListener('loadedmetadata', () => { x.v.playbackRate = REC.rate; }, { once: true });
   xMsg(x, start > w + 2 ? 'Pas d’enregistrement à ' + fmtTime(w) + '.' : '');
@@ -2659,6 +2669,10 @@ const MP4_CHUNK = 120;
 // Frigate refuse (502) de préparer une relecture HLS de plusieurs heures : on la demande par tranches d'une heure,
 // comme son interface, et on enchaîne la suivante à la fin.
 const VOD_SPAN = 3600;
+// Un échec de la relecture HLS est souvent passager (Frigate sollicité par plusieurs caméras à la fois) :
+// on la retente une fois avant de se rabattre sur le MP4, bien plus lent à préparer.
+const VODFAIL = {};
+function vodRetry(cam) { const n = Date.now(), last = VODFAIL[cam]; VODFAIL[cam] = n; return !last || n - last > 60000; }
 function playAt(w, mp4) {
   if (mp4 == null) mp4 = REC.mp4Cams.has(REC.cam);
   const segs = REC.segs.filter((s) => s.end_time > w);
@@ -2677,6 +2691,7 @@ function playAt(w, mp4) {
   recMsg(mp4 ? 'Préparation de la vidéo…' : '');
   REC.ctl = attachVideo(v, mp4 ? clipUrl(cam, start, end) : vodUrl(cam, start, end), () => {
     if (mp4) { recMsg('Vidéo indisponible pour ce moment.'); return; }
+    if (vodRetry(cam)) { playAt(curWall() || start, false); return; }   // échec passager : on retente une fois
     REC.mp4Cams.add(cam);              // cette caméra passera directement en MP4 la prochaine fois
     playAt(curWall() || start, true);
   });
