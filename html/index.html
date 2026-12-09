@@ -1581,7 +1581,10 @@ function grRender() {
     GR.reviews.filter((r) => (r.end_time || Date.now() / 1000) >= a && r.start_time <= a + L).map((r) => '<b title="' + esc(fmtTime(r.start_time) + ' ' + camName(r.camera) + ' · ' + (r.data.objects || []).map(lbl).join(', ')) + '" style="left:' + pct(r.start_time) + '%;width:' + Math.max(0.15, pct(r.end_time || Date.now() / 1000) - pct(r.start_time)) + '%;background:' + (r.severity === 'alert' ? 'var(--accent)' : '#4C9AFF') + '"></b>').join('');
   grHead(grCur());
 }
-function grMaster() { const c = GR.cams.find((x) => GR.players[x] && GR.players[x].map.length); return c ? GR.players[c] : null; }
+function grMaster() {   // l'horloge commune : la première caméra prête, sinon la première qui charge
+  const ok = (x, ready) => GR.players[x] && GR.players[x].map.length && (!ready || GR.players[x].v.readyState >= 2);
+  const c = GR.cams.find((x) => ok(x, true)) || GR.cams.find((x) => ok(x)); return c ? GR.players[c] : null;
+}
 function grCur() { const m = grMaster(); return m ? mapTW(m.map, m.v.currentTime) : (GR.w != null ? GR.w : null); }
 function grHead(w) {
   const h = $('#gHead');
@@ -1605,11 +1608,11 @@ function grPlayCam(cam, w, mp4) {
   t.stage.prepend(v);
   const p = GR.players[cam] = { v, map: [], ctl: null, end: 0 };
   if (!segs.length) { t.setState && t.setState('offline'); return; }
-  const now = Date.now() / 1000, start = Math.floor(Math.max(w, segs[0].start_time)), end = mp4 ? Math.min(now, start + MP4_CHUNK) : now;
+  const now = Date.now() / 1000, start = Math.floor(Math.max(w, segs[0].start_time)), end = Math.min(now, start + (mp4 ? MP4_CHUNK : VOD_SPAN));
   p.map = buildMap(segs, start, end); p.end = end;
   p.ctl = attachVideo(v, mp4 ? clipUrl(cam, start, end) : vodUrl(cam, start, end), () => { if (!mp4 && GR.players[cam] === p) grPlayCam(cam, start, true); });
   v.addEventListener('loadedmetadata', () => { v.playbackRate = GR.rate; });
-  v.addEventListener('ended', () => { if (mp4 && GR.players[cam] === p && p.end < Date.now() / 1000 - 5) grPlayCam(cam, p.end + 0.5, true); });
+  v.addEventListener('ended', () => { if (GR.players[cam] === p && p.end < Date.now() / 1000 - 5) grPlayCam(cam, p.end + 0.5, mp4); });
   v.addEventListener('timeupdate', () => { if (grMaster() === p) grHead(mapTW(p.map, v.currentTime)); });
   v.play().catch(() => {});
   if (t.setState) t.setState('live');
@@ -1622,7 +1625,7 @@ function grPlay(w) {
   GR.sync = setInterval(() => {   // recaler les caméras sur la première
     const m = grMaster(); if (!m || m.v.paused) return;
     const w0 = mapTW(m.map, m.v.currentTime); if (w0 == null) return;
-    GR.cams.forEach((c) => { const p = GR.players[c]; if (!p || p === m || !p.map.length) return; const t = mapWT(p.map, w0); if (t != null && Math.abs(p.v.currentTime - t) > 1.5) p.v.currentTime = t; });
+    GR.cams.forEach((c) => { const p = GR.players[c]; if (!p || p === m || !p.map.length || p.v.readyState < 1 || p.v.seeking) return; const t = mapWT(p.map, w0); if (canSeek(p.v, t) && Math.abs(p.v.currentTime - t) > 1.5) p.v.currentTime = t; });
   }, 2000);
 }
 function grJump(d) {
@@ -1635,7 +1638,7 @@ function grJump(d) {
   if (GR.vL != null && (w < grA() || w > grA() + grL())) grSetView(w - grL() / 2, grL());
   if (GR.w == null) { grPlay(w); return; }
   GR.w = w;
-  GR.cams.forEach((c) => { const p = GR.players[c]; const t = p && p.map.length ? mapWT(p.map, w) : null; if (t != null) { p.v.currentTime = t; p.v.play().catch(() => {}); } else grPlayCam(c, w); });
+  GR.cams.forEach((c) => { const p = GR.players[c]; const t = p && p.map.length ? mapWT(p.map, w) : null; if (canSeek(p && p.v, t)) { p.v.currentTime = t; p.v.play().catch(() => {}); } else grPlayCam(c, w); });
   grHead(w);
 }
 function grRate(r) {
@@ -1761,7 +1764,7 @@ function ltPlay(w, mp4) {
   const segs = LT.segs.filter((x) => x.end_time > w);
   if (!segs.length) { $('#fClock').textContent = 'Pas d’enregistrement après ' + fmtTime(w); return; }
   const start = Math.floor(Math.max(w, segs[0].start_time));
-  const end = mp4 ? Math.min(now, start + MP4_CHUNK) : now;
+  const end = Math.min(now, start + (mp4 ? MP4_CHUNK : VOD_SPAN));
   ltStop();
   if (fullPlayer) { fullPlayer.stop(); fullPlayer = null; }
   $('#fullStage').querySelectorAll('video,img').forEach((n) => n.remove());   // image du direct
@@ -1772,7 +1775,7 @@ function ltPlay(w, mp4) {
   LT.ctl = attachVideo(v, mp4 ? clipUrl(cam, start, end) : vodUrl(cam, start, end), () => { if (!mp4) ltPlay(ltCur() || start, true); else $('#fClock').textContent = 'Vidéo indisponible pour ce moment.'; });
   v.addEventListener('timeupdate', () => ltHead(ltCur()));
   v.addEventListener('loadedmetadata', () => { v.playbackRate = LT.rate; });
-  v.addEventListener('ended', () => { if (mp4 && LT.end < Date.now() / 1000 - 5) ltPlay(LT.end + 0.5, true); });
+  v.addEventListener('ended', () => { if (LT.video === v && LT.end < Date.now() / 1000 - 5) ltPlay(LT.end + 0.5, mp4); });
   v.play().catch(() => {});
   ltLiveUi(false); ltHead(start);
 }
@@ -1786,7 +1789,7 @@ function ltJump(d) {
   if (w >= now - 3) { if (cur != null) ltBackToLive(); return; }
   w = Math.max(LT.A, w);
   const t = LT.video ? mapWT(LT.map, w) : null;
-  if (t != null) { LT.video.currentTime = t; ltHead(w); LT.video.play().catch(() => {}); }
+  if (canSeek(LT.video, t)) { LT.video.currentTime = t; ltHead(w); LT.video.play().catch(() => {}); }
   else ltPlay(w);
 }
 function ltRate(r) {
@@ -2288,6 +2291,12 @@ function attachVideo(video, url, onFail) {
   }
   return { destroy() { done = true; if (hls) { hls.destroy(); hls = null; } video.removeAttribute('src'); try { video.load(); } catch (e) {} } };
 }
+// Peut-on se placer à t dans cette vidéo ? (pas avant qu'elle soit prête, ni dans un MP4 servi sans découpage)
+function canSeek(v, t) {
+  if (!v || v.readyState < 1 || t == null) return false;
+  for (let i = 0; i < v.seekable.length; i++) if (t >= v.seekable.start(i) - 0.5 && t <= v.seekable.end(i)) return true;
+  return false;
+}
 function clipUrl(cam, s, e) { return '/api/' + encodeURIComponent(cam) + '/start/' + Math.floor(s) + '/end/' + Math.ceil(e) + '/clip.mp4'; }
 function mediaMsg(box, text) { let m = box.querySelector('.msg'); if (!m) { m = document.createElement('div'); m.className = 'msg'; box.appendChild(m); } m.textContent = text; m.style.display = text ? 'flex' : 'none'; }
 
@@ -2509,7 +2518,7 @@ function xPlay(x, w, mp4) {
   xStop(x);
   if (!segs.length) { xMsg(x, 'Pas d’enregistrement après ' + fmtTime(w) + '.'); return; }
   const start = Math.floor(Math.max(w, segs[0].start_time)), limit = recLimit();
-  const end = mp4 ? Math.min(limit, start + MP4_CHUNK) : limit;
+  const end = Math.min(limit, start + (mp4 ? MP4_CHUNK : VOD_SPAN));
   x.map = buildMap(segs, start, end); x.end = end; x.mp4 = !!mp4;
   x.ctl = attachVideo(x.v, mp4 ? clipUrl(x.cam, start, end) : vodUrl(x.cam, start, end), () => {
     if (!mp4) xPlay(x, curWall() || start, true); else xMsg(x, 'Vidéo indisponible pour ce moment.');
@@ -2630,13 +2639,16 @@ function renderSel() {
   } else sel.hidden = true;
 }
 const MP4_CHUNK = 120;
+// Frigate refuse (502) de préparer une relecture HLS de plusieurs heures : on la demande par tranches d'une heure,
+// comme son interface, et on enchaîne la suivante à la fin.
+const VOD_SPAN = 3600;
 function playAt(w, mp4) {
   if (mp4 == null) mp4 = REC.mp4Cams.has(REC.cam);
   const segs = REC.segs.filter((s) => s.end_time > w);
   if (!segs.length) { stopRec('Pas d\u2019enregistrement après ' + fmtTime(w) + '.'); return; }
   const start = Math.floor(Math.max(w, segs[0].start_time));
   const limit = Math.min(dayEnd(REC.day), Date.now() / 1000);
-  const end = mp4 ? Math.min(limit, start + MP4_CHUNK) : limit;
+  const end = Math.min(limit, start + (mp4 ? MP4_CHUNK : VOD_SPAN));
   REC.map = []; let acc = 0;
   segs.forEach((s, k) => {
     const st = k === 0 ? start : s.start_time; const en = Math.min(s.end_time, end); const dd = en - st;
@@ -2711,7 +2723,8 @@ function updateHead(w, noFollow) {
 function seekWall(w) {
   if (REC.vL != null && (w < vA() || w > vA() + vL())) setView(w - vL() / 2, vL());   // frise zoomée : recentrer
   const t = wToT(w);
-  if (t != null && REC.ctl) { $('#recVideo').currentTime = t; updateHead(w); $('#recVideo').play().catch(() => {}); }
+  // vidéo pas encore prête : un saut serait perdu, on relance la lecture directement au bon moment
+  if (t != null && REC.ctl && canSeek($('#recVideo'), t)) { $('#recVideo').currentTime = t; updateHead(w); $('#recVideo').play().catch(() => {}); }
   else playAt(w);
 }
 function wireRecordings() {
@@ -2723,14 +2736,14 @@ function wireRecordings() {
   document.querySelectorAll('#recSpeed button').forEach((b) => {
     b.onclick = () => { REC.rate = Number(b.dataset.rate); $('#recVideo').playbackRate = REC.rate; document.querySelectorAll('#recSpeed button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); };
   });
-  $('#recBack').onclick = () => { const v = $('#recVideo'); v.currentTime = Math.max(0, v.currentTime - 10); };
-  $('#recFwd').onclick = () => { const v = $('#recVideo'); v.currentTime = v.currentTime + 10; };
+  $('#recBack').onclick = () => recJump(-10);
+  $('#recFwd').onclick = () => recJump(10);
   $('#recVideo').addEventListener('timeupdate', () => { updateHead(curWall()); xSync(); });
   ['pause', 'play', 'seeked', 'ratechange'].forEach((ev) => $('#recVideo').addEventListener(ev, xSync));
   $('#recAdd').onchange = (e) => { const c = e.target.value; e.target.value = ''; xAdd(c); };
   $('#recVideo').addEventListener('ended', () => {
     const limit = Math.min(dayEnd(REC.day), Date.now() / 1000);
-    if (REC.mp4 && REC.chunkEnd < limit - 1) playAt(REC.chunkEnd + 0.5, true);   // tranche suivante
+    if (REC.chunkEnd < limit - 1) playAt(REC.chunkEnd + 0.5, REC.mp4);   // tranche suivante
   });
   const tl = $('#recTl'), tip = $('#recTip');
   const wAt = (e) => { const r = tl.getBoundingClientRect(); const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); return { w: vA() + f * vL(), f }; };
