@@ -72,6 +72,7 @@ lecture de 1× à 16×, création d'exports.
 - **Mise en avant automatique** : quand une caméra repère une personne ou un véhicule, elle passe en grand
   quelques secondes, puis la grille revient.
 - **Frise dans le direct** : une caméra en grand affiche en bas les 24 dernières heures ; un clic pour revoir
+- **Grille légère** : les tuiles utilisent le flux basse définition de chaque caméra (`camera_sub` dans go2rtc, comme Frigate) ; la pleine définition est réservée à la vue en grand et aux tuiles affichées en grand
 - **Revoir sous la grille** : le bouton *Revoir* ouvre une frise sous la grille ; au survol chaque caméra affichée montre son image à cet instant, un clic les fait toutes rejouer ensemble (sauts ±10 s / ±1 min, événement précédent/suivant, vitesse 1–16×, ← → [ ] au clavier)
   un moment, « Direct » pour revenir au temps réel, « Exporter ces 2 minutes » pour garder le passage.
 - **Notifications sur le téléphone** avec la photo, réglables par caméra, par horaire, ou seulement quand la maison

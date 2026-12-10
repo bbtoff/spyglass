@@ -1057,13 +1057,21 @@ class ImagePlayer {
   stop() { this.stopped = true; clearTimeout(this.t); this.img.onload = this.img.onerror = null; this.img.removeAttribute('src'); }
 }
 
-function mountPlayer(host, cam, mode, setState, h) {
+// Flux basse définition d'une caméra pour les tuiles de la grille (comme Frigate) : la pleine définition
+// est gardée pour la vue en grand. Décoder 8 flux 4K à la fois sature la plupart des appareils.
+function subOf(cam) {
+  const g = (CFG && CFG.go2rtc && CFG.go2rtc.streams) || {};
+  const st = (CFG && CFG.cameras[cam] && CFG.cameras[cam].live && CFG.cameras[cam].live.streams) || {};
+  const named = Object.values(st).find((x) => x === cam + '_sub');
+  return named || (g[cam + '_sub'] ? cam + '_sub' : null);
+}
+function mountPlayer(host, cam, mode, setState, h, src) {
   host.querySelectorAll('video,img').forEach((n) => n.remove());
   const mkImg = () => { const img = document.createElement('img'); img.alt = ''; host.prepend(img); return new ImagePlayer(img, cam, setState, h); };
   if (mode === 'video' && MS) {
     const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.autoplay = true; host.prepend(v);
     let p;
-    p = new MSEPlayer(v, cam, (st) => {
+    p = new MSEPlayer(v, src || cam, (st) => {
       if (st === 'fail') { p.stop(); v.remove(); holder.p = mkImg(); return; }
       setState(st);
     });
@@ -1400,7 +1408,9 @@ function layout() {
     // Sur mobile, seules les tuiles visibles à l'écran sont lues
     if (isMobile() && t.visible === false) { if (t.player && !(pip && pip.t === t)) { t.player.stop(); t.player = null; } return; }
     const mode = curMode();
-    if (route === 'live' && !GR.players[id] && (!t.player || t.mode !== mode)) { if (t.player) t.player.stop(); t.mode = mode; t.player = mountPlayer(t.stage, id, mode, t.setState); t.setState('connect'); }
+    // flux basse définition sauf pour une tuile affichée en grand (plus de 1280 pixels réels de large)
+    const src = t.el.offsetWidth * (window.devicePixelRatio || 1) > 1280 ? null : subOf(id);
+    if (route === 'live' && !GR.players[id] && (!t.player || t.mode !== mode || t.src !== src)) { if (t.player) t.player.stop(); t.mode = mode; t.src = src; t.player = mountPlayer(t.stage, id, mode, t.setState, undefined, src); t.setState('connect'); }
     tileCaps(id);
   });
   applySound();

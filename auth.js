@@ -177,8 +177,9 @@ function allowedRequest(r, rights) {
   };
   const playback = has('events') || has('recordings') || has('explore');
   const guest = !!rights.guest, account = !guest;
-  // flux go2rtc : son nom commence par celui de la caméra (« entree », « entree_sub »…)
-  const streamOk = (st) => /^[A-Za-z0-9_-]{1,64}$/.test(st) && (!restricted || rights.cameras.some((c) => st === c || st.indexOf(c + '_') === 0));
+  // flux go2rtc d'une caméra : son nom exact ou sa version basse définition (« entree », « entree_sub »).
+  // Pas de préfixe libre : « chalet_2 » commence par « chalet_ » mais c'est une autre caméra.
+  const streamOk = (st) => /^[A-Za-z0-9_-]{1,64}$/.test(st) && (!restricted || rights.cameras.some((c) => st === c || st === c + '_sub'));
   let m;
 
   // Service Spyglass (dispositions, notifications, maison, caméras motorisées, sauvegarde)
@@ -218,7 +219,7 @@ function allowedRequest(r, rights) {
     if ((m = path.match(/^\/clips\/previews\/([A-Za-z0-9_-]+)\/[A-Za-z0-9._-]+\.mp4$/))) return has('recordings') && camOk(m[1]);
     if ((m = path.match(/^\/api\/([A-Za-z0-9_-]+)\/start\/[\d.]+\/end\/[\d.]+\/clip\.mp4$/))) return playback && camOk(m[1]);
     if ((m = path.match(/^\/vod\/([A-Za-z0-9_-]+)\/start\/[\d.]+\/end\/[\d.]+\/[A-Za-z0-9._-]+$/))) return playback && camOk(m[1]);
-    if (path === '/live/mse/api/ws') return has('live') && camOk(String(query.src || ''));
+    if (path === '/live/mse/api/ws') return has('live') && streamOk(String(query.src || ''));
     if ((m = path.match(/^\/clips\/review\/thumb-([A-Za-z0-9_]+)-\d[\d.]*-[A-Za-z0-9]+\.webp$/))) return has('events') && camOk(m[1]);
     if ((m = path.match(/^\/clips\/export\/([A-Za-z0-9_-]+)\.webp$/))) {
       const f = m[1];
