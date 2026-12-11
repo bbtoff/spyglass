@@ -1627,7 +1627,7 @@ function grPlayCam(cam, w, mp4, fresh) {
   const now = Date.now() / 1000, win = vodWindow(GR.segs[cam] || [], w, now, mp4);
   if (!win && !fresh && w < now) {
     const seq = GR.seq;
-    moreSegs(cam, GR.segs[cam] || []).then((x) => { if (seq !== GR.seq || GR.w == null) return; GR.segs[cam] = x; GR.spans[cam] = mergeSpans(x); grPlayCam(cam, w, mp4, true); });
+    moreSegs(cam, GR.segs[cam] || []).then((x) => { if (seq !== GR.seq || GR.w == null) return; GR.segs[cam] = x; GR.spans[cam] = mergeSpans(x); grPlayCam(cam, nearLast(x, w), mp4, true); });
     return;
   }
   grStopCam(cam);
@@ -1742,7 +1742,7 @@ function wireGridTimeline() {
 const LT = { cam: null, A: 0, L: 86400, vA: null, vL: null, segs: [], spans: [], reviews: [], map: [], ctl: null, video: null, end: 0, seq: 0, down: false, rate: 1 };
 const ltA = () => (LT.vA == null ? LT.A : LT.vA), ltL = () => (LT.vL == null ? LT.L : LT.vL);
 async function ltOpen(cam) {
-  ltStop(); LT.cam = cam; LT.vA = LT.vL = null;
+  ltStop(); LT.cam = cam; LT.vA = LT.vL = null; LT.pendW = null; LT.rq = (LT.rq || 0) + 1;
   const show = can('recordings'); $('#fBar').hidden = !show; if (!show) return;
   ltLiveUi(true);
   const now = Date.now() / 1000, seq = ++LT.seq; LT.A = now - 86400; LT.L = 86400;
@@ -1799,10 +1799,11 @@ function ltPlay(w, mp4, fresh) {
   const cam = LT.cam, now = Date.now() / 1000;
   const win = vodWindow(LT.segs, w, now, mp4);
   if (!win && !fresh && w < now) {   // liste peut-être en retard : on demande la suite, puis on réessaie
-    $('#fClock').textContent = 'Chargement…'; const seq = LT.seq;
-    moreSegs(cam, LT.segs).then((x) => { if (seq !== LT.seq || LT.cam !== cam) return; LT.segs = x; LT.spans = mergeSpans(x); ltRender(); ltPlay(w, mp4, true); });
+    $('#fClock').textContent = 'Chargement…'; const seq = LT.seq, rq = LT.rq = (LT.rq || 0) + 1; LT.pendW = w;
+    moreSegs(cam, LT.segs).then((x) => { if (seq !== LT.seq || rq !== LT.rq || LT.cam !== cam) return; LT.segs = x; LT.spans = mergeSpans(x); ltRender(); ltPlay(nearLast(x, w), mp4, true); });
     return;
   }
+  LT.pendW = null;
   if (!win) { $('#fClock').textContent = 'Pas d’enregistrement après ' + fmtTime(w); return; }
   const { segs, start, end, pos } = win;
   ltStop();
@@ -1823,7 +1824,7 @@ function ltPlay(w, mp4, fresh) {
 // Sauts dans la relecture (depuis le direct : on part de maintenant)
 function ltJump(d) {
   if (!LT.cam || !can('recordings')) return;
-  const now = Date.now() / 1000, cur = ltCur();
+  const now = Date.now() / 1000, cur = ltCur() != null ? ltCur() : LT.pendW;   // pendW : saut en attente de la liste
   let w;
   if (d === 'prev' || d === 'next') { w = evJump(LT.reviews, cur == null ? now : cur, d === 'next' ? 1 : -1); if (w == null) return; }
   else w = (cur == null ? now : cur) + Number(d);
@@ -1838,6 +1839,7 @@ function ltRate(r) {
   document.querySelectorAll('#fRate [data-frate]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.frate) === r)));
 }
 function ltBackToLive() {
+  LT.rq = (LT.rq || 0) + 1; LT.pendW = null;   // annule une relecture en attente de la liste
   ltStop(); ltLiveUi(true);
   if (fullId && !fullPlayer) fullPlayer = mountPlayer($('#fullStage'), fullId, 'video', () => {}, 1080);
 }
@@ -2722,6 +2724,9 @@ async function moreSegs(cam, segs) {
   const seen = new Set(segs.map((x) => x.start_time));
   return segs.concat((r || []).filter((x) => !seen.has(x.start_time))).sort((x, y) => x.start_time - y.start_time);
 }
+// Juste avant le direct, l'instant visé n'est pas encore enregistré (Frigate liste des morceaux de 10 s terminés) :
+// on lit alors le dernier moment disponible.
+function nearLast(segs, w) { const e = segs.length ? segs[segs.length - 1].end_time : 0; return e && w > e - 5 && w - e < 180 ? e - 10 : w; }
 const VODFAIL = {};
 function vodRetry(cam) { const n = Date.now(), last = VODFAIL[cam]; VODFAIL[cam] = n; return !last || n - last > 60000; }
 function playAt(w, mp4, fresh) {
@@ -2730,7 +2735,7 @@ function playAt(w, mp4, fresh) {
   const win = vodWindow(REC.segs, w, limit, mp4);
   if (!win && !fresh && w < limit) {   // aujourd'hui : la liste lue à l'ouverture n'a pas les dernières minutes
     const cam = REC.cam;
-    moreSegs(cam, REC.segs).then((x) => { if (REC.cam !== cam) return; REC.segs = x.filter((y) => y.start_time < dayEnd(REC.day)); playAt(w, mp4, true); });
+    moreSegs(cam, REC.segs).then((x) => { if (REC.cam !== cam) return; REC.segs = x.filter((y) => y.start_time < dayEnd(REC.day)); playAt(nearLast(REC.segs, w), mp4, true); });
     return;
   }
   if (!win) { stopRec('Pas d\u2019enregistrement après ' + fmtTime(w) + '.'); return; }
