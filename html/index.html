@@ -1668,7 +1668,7 @@ function grJump(d) {
   const now = Date.now() / 1000, cur = GR.w != null ? grCur() : null;
   let w;
   if (d === 'prev' || d === 'next') { w = evJump(GR.reviews, cur == null ? now : cur, d === 'next' ? 1 : -1); if (w == null) return; }
-  else w = (cur == null ? now : cur) + Number(d);
+  else { w = (cur == null ? now : cur) + Number(d); if (Number(d) < 0) w = landBack(GR.union, w); }
   if (w >= now - 3) { if (GR.w != null) grLive(); return; }
   w = Math.max(GR.A, w);
   if (GR.vL != null && (w < grA() || w > grA() + grL())) grSetView(w - grL() / 2, grL());
@@ -1827,7 +1827,7 @@ function ltJump(d) {
   const now = Date.now() / 1000, cur = ltCur() != null ? ltCur() : LT.pendW;   // pendW : saut en attente de la liste
   let w;
   if (d === 'prev' || d === 'next') { w = evJump(LT.reviews, cur == null ? now : cur, d === 'next' ? 1 : -1); if (w == null) return; }
-  else w = (cur == null ? now : cur) + Number(d);
+  else { w = (cur == null ? now : cur) + Number(d); if (Number(d) < 0) w = landBack(LT.spans, w); }
   if (w >= now - 3) { if (cur != null) ltBackToLive(); return; }
   w = Math.max(LT.A, w);
   const t = LT.video ? mapWT(LT.map, w) : null;
@@ -2779,6 +2779,13 @@ function mapWT(m, w) {
   for (let k = 0; k < m.length; k++) { if (w < m[k].w) return m[k].t; if (w <= m[k].w + m[k].d) return m[k].t + (w - m[k].w); }
   return null;
 }
+// Caméra enregistrée seulement sur mouvement : un retour en arrière qui tombe dans un trou irait au moment
+// enregistré suivant, donc là où l'on était. On va plutôt aux dernières secondes enregistrées avant le trou.
+function landBack(spans, w) {
+  if (!spans || !spans.length || spans.some((x) => w >= x.s && w <= x.e)) return w;
+  let prev = null; for (const x of spans) { if (x.e <= w) prev = x; else break; }
+  return prev ? Math.max(prev.s, prev.e - 10) : w;
+}
 function mergeSpans(segs) {
   const spans = [];
   segs.forEach((s) => { const last = spans[spans.length - 1]; if (last && s.start_time - last.e < 2) last.e = Math.max(last.e, s.end_time); else spans.push({ s: s.start_time, e: s.end_time }); });
@@ -2850,7 +2857,8 @@ function wireRecordings() {
       return;
     }
     if (cur == null) return;
-    seekWall(Math.max(recA(), Math.min(Date.now() / 1000 - 2, cur + Number(d))));
+    let w = cur + Number(d); if (Number(d) < 0) w = landBack(mergeSpans(REC.segs), w);
+    seekWall(Math.max(recA(), Math.min(Date.now() / 1000 - 2, w)));
   };
   document.querySelectorAll('[data-rj]').forEach((b) => { b.onclick = () => recJump(b.dataset.rj); });
   document.addEventListener('keydown', (e) => {
