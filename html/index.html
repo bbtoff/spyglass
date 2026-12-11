@@ -151,15 +151,16 @@ main{position:relative}
 #tplSel{background:var(--panel,#171C21);color:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;font-size:13px}
 .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
 .full{position:fixed;inset:0;z-index:50;background:#000;display:none}
-.full.on{display:block}
+.full.on{display:flex;flex-direction:column}
+/* la vidéo occupe la place au-dessus de la barre de relecture, qui reste visible et ne la recouvre plus */
+.full.on #fullStage{position:relative;inset:auto;flex:1;min-height:0;overflow:hidden}
 .full .stage video,.full .stage img{object-fit:contain}
 #grid:not(.fill) .stage video,#grid:not(.fill) .stage img{object-fit:contain}
 #grid.solo .stage video,#grid.solo .stage img{object-fit:contain}
 .full .top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:12px;padding:12px 16px;background:rgba(14,17,20,.7);z-index:2}
 .full .top .btn{margin-left:auto}
-.fbar{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(14,17,20,.78);display:flex;flex-direction:column;gap:8px;transition:opacity .3s,transform .3s}
+.fbar{position:relative;flex:none;z-index:2;padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(14,17,20,.78);display:flex;flex-direction:column;gap:8px;transition:opacity .3s,transform .3s}
 .fbar[hidden]{display:none}
-.full.idle .fbar{opacity:0;transform:translateY(100%);pointer-events:none}
 .fbrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .fbrow .btn .dot{display:inline-block;width:8px;height:8px;border-radius:50%}
 #fLive[aria-pressed="false"] .dot{background:#6B7580!important}
@@ -275,6 +276,15 @@ nav .status{margin-top:0}
 nav .whoami{margin-top:auto}
 .tabbar,.mobileonly{display:none!important}
 @media (max-width: 768px){
+  .fbar{padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:6px}
+  .fbar .fbrow{gap:6px}
+  .fbar .btn,.fbar .seg button{padding:5px 8px;font-size:12px;min-height:0}
+  .fbar .seg{padding:2px}
+  .fbar #fHint{display:none}
+  .fbar #fClock{font-size:12px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fbar .jumps{order:3;width:100%;justify-content:space-between}
+  .fbar #fRate{order:4}
+  .fbar [aria-label="Zoom de la frise"]{order:5;margin-left:auto}
   .gbar{bottom:calc(60px + env(safe-area-inset-bottom));padding:8px;gap:6px}
   .gbar .fbrow{gap:6px}
   .gbar .btn,.gbar .seg button{padding:5px 8px;font-size:12px;min-height:0}
@@ -1612,9 +1622,14 @@ function grStopCam(cam) {
   const p = GR.players[cam]; if (!p) return;
   if (p.ctl) p.ctl.destroy(); p.v.remove(); delete GR.players[cam];
 }
-function grPlayCam(cam, w, mp4) {
+function grPlayCam(cam, w, mp4, fresh) {
   const t = tiles[cam]; if (!t) return;
   const now = Date.now() / 1000, win = vodWindow(GR.segs[cam] || [], w, now, mp4);
+  if (!win && !fresh && w < now) {
+    const seq = GR.seq;
+    moreSegs(cam, GR.segs[cam] || []).then((x) => { if (seq !== GR.seq || GR.w == null) return; GR.segs[cam] = x; GR.spans[cam] = mergeSpans(x); grPlayCam(cam, w, mp4, true); });
+    return;
+  }
   grStopCam(cam);
   if (t.player) { t.player.stop(); t.player = null; }
   t.stage.querySelectorAll(':scope > video, :scope > img').forEach((n) => n.remove());
@@ -1780,9 +1795,14 @@ function ltStop() {
   if (LT.video) { LT.video.remove(); LT.video = null; }
   LT.map = [];
 }
-function ltPlay(w, mp4) {
+function ltPlay(w, mp4, fresh) {
   const cam = LT.cam, now = Date.now() / 1000;
   const win = vodWindow(LT.segs, w, now, mp4);
+  if (!win && !fresh && w < now) {   // liste peut-être en retard : on demande la suite, puis on réessaie
+    $('#fClock').textContent = 'Chargement…'; const seq = LT.seq;
+    moreSegs(cam, LT.segs).then((x) => { if (seq !== LT.seq || LT.cam !== cam) return; LT.segs = x; LT.spans = mergeSpans(x); ltRender(); ltPlay(w, mp4, true); });
+    return;
+  }
   if (!win) { $('#fClock').textContent = 'Pas d’enregistrement après ' + fmtTime(w); return; }
   const { segs, start, end, pos } = win;
   ltStop();
@@ -2695,12 +2715,24 @@ function vodWindow(segs, w, limit, mp4) {
 }
 // Après attachVideo : se placer sur l'instant demandé dans la fenêtre chargée
 function vodStartAt(v, map, pos, mp4) { if (mp4) return; const t = mapWT(map, pos); if (t != null && t > 0.5) vSeek(v, t, false); }
+// Les listes d'enregistrements sont lues à l'ouverture : pour un instant plus récent, on demande la suite à Frigate
+async function moreSegs(cam, segs) {
+  const now = Date.now() / 1000, last = segs.length ? segs[segs.length - 1].end_time : now - 86400;
+  const r = await api('/api/' + encodeURIComponent(cam) + '/recordings?after=' + Math.floor(last - 60) + '&before=' + Math.ceil(now)).catch(() => []);
+  const seen = new Set(segs.map((x) => x.start_time));
+  return segs.concat((r || []).filter((x) => !seen.has(x.start_time))).sort((x, y) => x.start_time - y.start_time);
+}
 const VODFAIL = {};
 function vodRetry(cam) { const n = Date.now(), last = VODFAIL[cam]; VODFAIL[cam] = n; return !last || n - last > 60000; }
-function playAt(w, mp4) {
+function playAt(w, mp4, fresh) {
   if (mp4 == null) mp4 = REC.mp4Cams.has(REC.cam);
   const limit = Math.min(dayEnd(REC.day), Date.now() / 1000);
   const win = vodWindow(REC.segs, w, limit, mp4);
+  if (!win && !fresh && w < limit) {   // aujourd'hui : la liste lue à l'ouverture n'a pas les dernières minutes
+    const cam = REC.cam;
+    moreSegs(cam, REC.segs).then((x) => { if (REC.cam !== cam) return; REC.segs = x.filter((y) => y.start_time < dayEnd(REC.day)); playAt(w, mp4, true); });
+    return;
+  }
   if (!win) { stopRec('Pas d\u2019enregistrement après ' + fmtTime(w) + '.'); return; }
   const { segs, start, end, pos } = win;
   REC.map = buildMap(segs, start, end);
