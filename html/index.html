@@ -1614,7 +1614,7 @@ function grStopCam(cam) {
 }
 function grPlayCam(cam, w, mp4) {
   const t = tiles[cam]; if (!t) return;
-  const segs = (GR.segs[cam] || []).filter((x) => x.end_time > w);
+  const now = Date.now() / 1000, win = vodWindow(GR.segs[cam] || [], w, now, mp4);
   grStopCam(cam);
   if (t.player) { t.player.stop(); t.player = null; }
   t.stage.querySelectorAll(':scope > video, :scope > img').forEach((n) => n.remove());
@@ -1622,14 +1622,15 @@ function grPlayCam(cam, w, mp4) {
   const v = document.createElement('video'); v.className = 'gv'; v.muted = true; v.playsInline = true; v.autoplay = true;
   t.stage.prepend(v);
   const p = GR.players[cam] = { v, map: [], ctl: null, end: 0, mp4: !!mp4 };
-  if (!segs.length) { t.setState && t.setState('offline'); return; }
-  const now = Date.now() / 1000, start = Math.floor(Math.max(w, segs[0].start_time)), end = Math.min(now, start + (mp4 ? MP4_CHUNK : VOD_SPAN));
+  if (!win) { t.setState && t.setState('offline'); return; }
+  const { segs, start, end, pos } = win;
   p.map = buildMap(segs, start, end); p.end = end;
   p.ctl = attachVideo(v, mp4 ? clipUrl(cam, start, end) : vodUrl(cam, start, end), () => {
     if (mp4 || GR.players[cam] !== p) return;
-    const pos = (p.map.length ? mapTW(p.map, vTime(v)) : null) || start, again = vodRetry(cam);
-    setTimeout(() => { if (GR.players[cam] === p) grPlayCam(cam, pos, !again); }, again ? 1000 : 0);
+    const at = (p.map.length ? mapTW(p.map, vTime(v)) : null) || pos, again = vodRetry(cam);
+    setTimeout(() => { if (GR.players[cam] === p) grPlayCam(cam, at, !again); }, again ? 1000 : 0);
   });
+  vodStartAt(v, p.map, pos, mp4);
   v.addEventListener('loadedmetadata', () => { v.playbackRate = GR.rate; });
   v.addEventListener('ended', () => { if (GR.players[cam] === p && p.end < Date.now() / 1000 - 5) grPlayCam(cam, p.end + 0.5, mp4); });
   v.addEventListener('timeupdate', () => { if (grMaster() === p && v._want == null) grHead(mapTW(p.map, v.currentTime)); });
@@ -1781,23 +1782,23 @@ function ltStop() {
 }
 function ltPlay(w, mp4) {
   const cam = LT.cam, now = Date.now() / 1000;
-  const segs = LT.segs.filter((x) => x.end_time > w);
-  if (!segs.length) { $('#fClock').textContent = 'Pas d’enregistrement après ' + fmtTime(w); return; }
-  const start = Math.floor(Math.max(w, segs[0].start_time));
-  const end = Math.min(now, start + (mp4 ? MP4_CHUNK : VOD_SPAN));
+  const win = vodWindow(LT.segs, w, now, mp4);
+  if (!win) { $('#fClock').textContent = 'Pas d’enregistrement après ' + fmtTime(w); return; }
+  const { segs, start, end, pos } = win;
   ltStop();
   if (fullPlayer) { fullPlayer.stop(); fullPlayer = null; }
   $('#fullStage').querySelectorAll('video,img').forEach((n) => n.remove());   // image du direct
-  if (LT.vL != null && (start < ltA() || start > ltA() + ltL())) ltSetView(start - ltL() / 2, ltL());
+  if (LT.vL != null && (pos < ltA() || pos > ltA() + ltL())) ltSetView(pos - ltL() / 2, ltL());
   LT.map = buildMap(segs, start, end); LT.end = end; LT.mp4 = !!mp4;
   const v = document.createElement('video'); v.className = 'rv'; v.muted = SOUND !== fullId; v.playsInline = true; v.autoplay = true;
   $('#fullStage').prepend(v); LT.video = v;
-  LT.ctl = attachVideo(v, mp4 ? clipUrl(cam, start, end) : vodUrl(cam, start, end), () => { if (!mp4) ltPlay(ltCur() || start, !vodRetry(cam)); else $('#fClock').textContent = 'Vidéo indisponible pour ce moment.'; });
+  LT.ctl = attachVideo(v, mp4 ? clipUrl(cam, start, end) : vodUrl(cam, start, end), () => { if (!mp4) ltPlay(ltCur() || pos, !vodRetry(cam)); else $('#fClock').textContent = 'Vidéo indisponible pour ce moment.'; });
+  vodStartAt(v, LT.map, pos, mp4);
   v.addEventListener('timeupdate', () => ltHead(ltCur()));
   v.addEventListener('loadedmetadata', () => { v.playbackRate = LT.rate; });
   v.addEventListener('ended', () => { if (LT.video === v && LT.end < Date.now() / 1000 - 5) ltPlay(LT.end + 0.5, mp4); });
   v.play().catch(() => {});
-  ltLiveUi(false); ltHead(start);
+  ltLiveUi(false); ltHead(pos);
 }
 // Sauts dans la relecture (depuis le direct : on part de maintenant)
 function ltJump(d) {
@@ -2551,17 +2552,17 @@ async function xLoad(x) {
 function xMsg(x, t) { x.msg.textContent = t || ''; x.msg.style.display = t ? 'flex' : 'none'; }
 function xStop(x) { if (x.ctl) { x.ctl.destroy(); x.ctl = null; } x.map = []; x.end = 0; }
 function xPlay(x, w, mp4) {
-  const segs = (x.segs || []).filter((p) => p.end_time > w);
+  const win = vodWindow(x.segs || [], w, recLimit(), mp4);
   xStop(x);
-  if (!segs.length) { xMsg(x, 'Pas d’enregistrement après ' + fmtTime(w) + '.'); return; }
-  const start = Math.floor(Math.max(w, segs[0].start_time)), limit = recLimit();
-  const end = Math.min(limit, start + (mp4 ? MP4_CHUNK : VOD_SPAN));
+  if (!win) { xMsg(x, 'Pas d’enregistrement après ' + fmtTime(w) + '.'); return; }
+  const { segs, start, end, pos } = win;
   x.map = buildMap(segs, start, end); x.end = end; x.mp4 = !!mp4;
   x.ctl = attachVideo(x.v, mp4 ? clipUrl(x.cam, start, end) : vodUrl(x.cam, start, end), () => {
-    if (!mp4) xPlay(x, curWall() || start, !vodRetry(x.cam)); else xMsg(x, 'Vidéo indisponible pour ce moment.');
+    if (!mp4) xPlay(x, curWall() || pos, !vodRetry(x.cam)); else xMsg(x, 'Vidéo indisponible pour ce moment.');
   });
+  vodStartAt(x.v, x.map, pos, mp4);
   x.v.addEventListener('loadedmetadata', () => { x.v.playbackRate = REC.rate; }, { once: true });
-  xMsg(x, start > w + 2 ? 'Pas d’enregistrement à ' + fmtTime(w) + '.' : '');
+  xMsg(x, pos > w + 2 ? 'Pas d’enregistrement à ' + fmtTime(w) + '.' : '');
 }
 // Recale les caméras ajoutées sur l'heure de la vidéo principale
 function xSync() {
@@ -2681,35 +2682,44 @@ const MP4_CHUNK = 120;
 const VOD_SPAN = 3600;
 // Un échec de la relecture HLS est souvent passager (Frigate sollicité par plusieurs caméras à la fois) :
 // on la retente une fois avant de se rabattre sur le MP4, bien plus lent à préparer.
+// La relecture HLS commence jusqu'à 30 min avant l'instant demandé : on y démarre directement, et
+// reculer (−10 s, −1 min) reste dans la même vidéo au lieu d'en redemander une à Frigate.
+const VOD_BACK = 1800;
+function vodWindow(segs, w, limit, mp4) {
+  const next = segs.find((x) => x.end_time > w); if (!next) return null;
+  const pos = Math.max(w, next.start_time);            // instant réellement lu (après un trou éventuel)
+  const from = mp4 ? pos : pos - VOD_BACK;             // un MP4 ne se parcourt pas : il commence à l'instant lu
+  const s2 = segs.filter((x) => x.end_time > from);
+  const start = Math.floor(Math.max(from, s2[0].start_time));
+  return { segs: s2, start, end: Math.min(limit, start + (mp4 ? MP4_CHUNK : VOD_SPAN)), pos };
+}
+// Après attachVideo : se placer sur l'instant demandé dans la fenêtre chargée
+function vodStartAt(v, map, pos, mp4) { if (mp4) return; const t = mapWT(map, pos); if (t != null && t > 0.5) vSeek(v, t, false); }
 const VODFAIL = {};
 function vodRetry(cam) { const n = Date.now(), last = VODFAIL[cam]; VODFAIL[cam] = n; return !last || n - last > 60000; }
 function playAt(w, mp4) {
   if (mp4 == null) mp4 = REC.mp4Cams.has(REC.cam);
-  const segs = REC.segs.filter((s) => s.end_time > w);
-  if (!segs.length) { stopRec('Pas d\u2019enregistrement après ' + fmtTime(w) + '.'); return; }
-  const start = Math.floor(Math.max(w, segs[0].start_time));
   const limit = Math.min(dayEnd(REC.day), Date.now() / 1000);
-  const end = Math.min(limit, start + (mp4 ? MP4_CHUNK : VOD_SPAN));
-  REC.map = []; let acc = 0;
-  segs.forEach((s, k) => {
-    const st = k === 0 ? start : s.start_time; const en = Math.min(s.end_time, end); const dd = en - st;
-    if (dd > 0) { REC.map.push({ t: acc, w: st, d: dd }); acc += dd; }
-  });
+  const win = vodWindow(REC.segs, w, limit, mp4);
+  if (!win) { stopRec('Pas d\u2019enregistrement après ' + fmtTime(w) + '.'); return; }
+  const { segs, start, end, pos } = win;
+  REC.map = buildMap(segs, start, end);
   if (REC.ctl) REC.ctl.destroy();
   const v = $('#recVideo'), cam = REC.cam;
   REC.mp4 = mp4; REC.chunkEnd = end;
   recMsg(mp4 ? 'Préparation de la vidéo…' : '');
   REC.ctl = attachVideo(v, mp4 ? clipUrl(cam, start, end) : vodUrl(cam, start, end), () => {
     if (mp4) { recMsg('Vidéo indisponible pour ce moment.'); return; }
-    if (vodRetry(cam)) { playAt(curWall() || start, false); return; }   // échec passager : on retente une fois
+    if (vodRetry(cam)) { playAt(curWall() || pos, false); return; }   // échec passager : on retente une fois
     REC.mp4Cams.add(cam);              // cette caméra passera directement en MP4 la prochaine fois
-    playAt(curWall() || start, true);
+    playAt(curWall() || pos, true);
   });
+  vodStartAt(v, REC.map, pos, mp4);
   v.addEventListener('loadedmetadata', () => { v.playbackRate = REC.rate; }, { once: true });
   v.addEventListener('loadeddata', () => { if (REC.ctl) recMsg(''); }, { once: true });
   v.play().catch(() => {});
-  updateHead(start);
-  REC.extra.forEach((x) => xPlay(x, start, REC.mp4Cams.has(x.cam)));
+  updateHead(pos);
+  REC.extra.forEach((x) => xPlay(x, pos, REC.mp4Cams.has(x.cam)));
 }
 // Une vidéo de relecture enchaîne les segments enregistrés en sautant les trous :
 // la « carte » relie le temps de la vidéo (t) à l'heure réelle (w).
