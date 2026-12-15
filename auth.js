@@ -209,6 +209,8 @@ function allowedRequest(r, rights) {
     if ((m = path.match(/^\/api\/([A-Za-z0-9_-]+)\/ptz\/info$/))) return has('live') && camOk(m[1]);
     if ((m = path.match(/^\/api\/go2rtc\/streams\/([A-Za-z0-9_-]+)$/))) return has('live') && streamOk(m[1]);
     if (path === '/live/webrtc/api/ws') return has('control') && streamOk(String(query.src || ''));
+    // image en pleine définition d'un flux (go2rtc), pour le bouton HD en mode Images
+    if (path === '/live/webrtc/api/frame.jpeg') return has('live') && streamOk(String(query.src || ''));
     if (path === '/api/exports') return has('exports');
     if ((m = path.match(/^\/api\/([A-Za-z0-9_-]+)\/latest\.(webp|jpg)$/))) return has('live') && camOk(m[1]);
     if ((m = path.match(/^\/api\/([A-Za-z0-9_-]+)\/recordings$/))) return has('recordings') && camOk(m[1]);

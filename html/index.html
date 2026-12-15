@@ -1077,11 +1077,13 @@ class MSEPlayer {
 }
 
 class ImagePlayer {
-  constructor(img, cam, onState, h) { this.img = img; this.cam = cam; this.h = h || 480; this.stopped = false; this.onState = onState;
+  // hd : image du flux principal prise par go2rtc (pleine définition) au lieu de celle de la détection (souvent 640×360)
+  constructor(img, cam, onState, h, hd) { this.img = img; this.cam = cam; this.h = h || 480; this.hd = hd; this.stopped = false; this.onState = onState; this.fails = 0;
+    if (hd) img.addEventListener('error', () => { if (++this.fails >= 3) this.hd = false; });   // go2rtc indisponible : on revient à l'image de Frigate
     img.onload = () => { this.onState('live'); this.next(); };
     img.onerror = () => { this.onState('retry'); this.next(3000); };
     this.tick(); }
-  tick() { if (this.stopped) return; if (document.hidden) return this.next(1000); this.img.src = '/api/' + encodeURIComponent(this.cam) + '/latest.webp?h=' + this.h + '&t=' + Date.now(); }
+  tick() { if (this.stopped) return; if (document.hidden) return this.next(1000); this.img.src = this.hd ? '/live/webrtc/api/frame.jpeg?src=' + encodeURIComponent(this.cam) + '&t=' + Date.now() : '/api/' + encodeURIComponent(this.cam) + '/latest.webp?h=' + this.h + '&t=' + Date.now(); }
   next(ms) { clearTimeout(this.t); if (!this.stopped) this.t = setTimeout(() => this.tick(), ms || 1000); }
   stop() { this.stopped = true; clearTimeout(this.t); this.img.onload = this.img.onerror = null; this.img.removeAttribute('src'); }
 }
@@ -1094,9 +1096,9 @@ function subOf(cam) {
   const named = Object.values(st).find((x) => x === cam + '_sub');
   return named || (g[cam + '_sub'] ? cam + '_sub' : null);
 }
-function mountPlayer(host, cam, mode, setState, h, src) {
-  host.querySelectorAll('video,img').forEach((n) => n.remove());
-  const mkImg = () => { const img = document.createElement('img'); img.alt = ''; host.prepend(img); return new ImagePlayer(img, cam, setState, h); };
+function mountPlayer(host, cam, mode, setState, h, src, hdImg) {
+  host.querySelectorAll(':scope > video, :scope > img').forEach((n) => n.remove());
+  const mkImg = () => { const img = document.createElement('img'); img.alt = ''; host.prepend(img); return new ImagePlayer(img, cam, setState, h, hdImg); };
   if (mode === 'video' && MS) {
     const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.autoplay = true; host.prepend(v);
     let p;
@@ -1434,11 +1436,12 @@ function layout() {
     t.el.classList.toggle('nobar', (view().nobar || []).includes(id));
     // flux basse définition sauf si HD est demandé pour cette caméra, ou pour une tuile affichée en grand
     const big = t.el.offsetWidth * (window.devicePixelRatio || 1) > 1280, src = hd || big ? null : sub;
-    const hdb = t.el.querySelector('.hdb'); hdb.hidden = !sub; hdb.setAttribute('aria-pressed', String(src === null));
+    // en mode Images, HD vaut aussi sans flux léger : l'image vient alors du flux principal au lieu de la détection
+    const hdb = t.el.querySelector('.hdb'); hdb.hidden = !sub && mode === 'video'; hdb.setAttribute('aria-pressed', String(mode === 'video' ? src === null : hd));
     hdb.title = hd ? 'Pleine définition (HD) demandée — cliquer pour revenir au flux léger'
       : big ? 'Pleine définition automatique (tuile affichée en grand) — cliquer pour la garder en HD même plus petite'
       : 'Passer cette caméra en pleine définition (HD)';
-    if (route === 'live' && !GR.players[id] && (!t.player || t.mode !== mode || t.src !== src)) { if (t.player) t.player.stop(); t.mode = mode; t.src = src; t.player = mountPlayer(t.stage, id, mode, t.setState, undefined, src); t.setState('connect'); }
+    if (route === 'live' && !GR.players[id] && (!t.player || t.mode !== mode || t.src !== src || t.hd !== hd)) { if (t.player) t.player.stop(); t.mode = mode; t.src = src; t.hd = hd; t.player = mountPlayer(t.stage, id, mode, t.setState, undefined, src, hd); t.setState('connect'); }
     tileCaps(id);
   });
   applySound();

@@ -80,6 +80,8 @@ jobs:
           [ "$(code -b jar2 localhost:8080/api/entree/latest.webp)" = 502 ]  || { echo "invite : caméra autorisée refusée"; exit 1; }
           [ "$(code -b jar2 localhost:8080/api/garage/latest.webp)" = 403 ]  || { echo "invite : caméra interdite acceptée"; exit 1; }
           [ "$(code -b jar2 'localhost:8080/live/mse/api/ws?src=entree_sub')" = 502 ] || { echo "invite : flux basse définition de sa caméra refusé"; exit 1; }
+          [ "$(code -b jar2 'localhost:8080/live/webrtc/api/frame.jpeg?src=entree')" = 502 ] || { echo "invite : image HD de sa caméra refusée"; exit 1; }
+          [ "$(code -b jar2 'localhost:8080/live/webrtc/api/frame.jpeg?src=garage')" = 403 ] || { echo "invite : image HD d'une caméra interdite acceptée"; exit 1; }
           [ "$(code -b jar2 'localhost:8080/live/mse/api/ws?src=entree_2')" = 403 ] || { echo "invite : flux d'une autre caméra au nom proche accepté"; exit 1; }
           [ "$(code -b jar2 'localhost:8080/live/mse/api/ws?src=garage_sub')" = 403 ] || { echo "invite : flux basse définition d'une caméra interdite accepté"; exit 1; }
           [ "$(code -b jar2 localhost:8080/clips/previews/entree/entree-1.0-2.0.mp4)" = 403 ] || { echo "invite : aperçu sans droit enregistrements accepté"; exit 1; }
