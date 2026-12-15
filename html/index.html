@@ -102,7 +102,7 @@ a.btn{color:inherit;text-decoration:none}
 .editing .acts{display:none}
 .act{width:28px;height:28px;border-radius:6px;border:0;background:rgba(31,37,43,.9);color:#E6EAEE;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.85;transition:opacity .15s}
 .act:hover,.act:focus-visible{opacity:1}
-.act.hdb{width:auto;padding:0 6px;font-size:10px;font-weight:700;letter-spacing:.04em}
+.act.hdb,.act.txtb{width:auto;padding:0 6px;font-size:10px;font-weight:700;letter-spacing:.04em}
 .act.hdb[aria-pressed=true]{background:var(--accent);color:#16120A;opacity:1}
 /* barre masquée sur une caméra : un petit bouton reste dans le coin pour la faire revenir */
 .tile.nobar .bar{display:none}
@@ -868,6 +868,9 @@ const MQ = window.matchMedia('(max-width: 768px)');
 const isMobile = () => MQ.matches;
 // Sur mobile : images par défaut (moins de données, moins de batterie) ; vidéo en plein écran
 const curMode = () => isMobile() ? (S.mmode || 'image') : S.mode;
+// mode d'une caméra : celui choisi sur sa tuile (par appareil, ordinateur et téléphone à part), sinon le mode général
+const camModes = () => (isMobile() ? S.mcmode : S.cmode) || {};
+const camMode = (id) => camModes()[id] || curMode();
 const LABELS = {person:'personne', cat:'chat', dog:'chien', car:'voiture', bicycle:'vélo', motorcycle:'moto', bird:'oiseau', package:'colis'};
 const $ = (s) => document.querySelector(s);
 const app = $('#app'), grid = $('#grid');
@@ -951,7 +954,7 @@ let remoteReady = false, pushT = null;
 const lkey = () => KEY + (ME.user ? ':' + ME.user : '');
 const syncable = () => !ME.guest && (!!ME.user || !ME.auth);
 // Propres à chaque écran (non partagés) : vue affichée, mode vigie, mise en avant, menu, mode vidéo/images…
-const LOCAL_KEYS = ['current', 'rotate', 'spot', 'nav', 'mode', 'mmode', 'mcols', 'fill', 'bars', 'sd'];
+const LOCAL_KEYS = ['current', 'rotate', 'spot', 'nav', 'mode', 'mmode', 'mcols', 'fill', 'bars', 'sd', 'cmode', 'mcmode'];
 const shared = (o) => { const c = Object.assign({}, o); LOCAL_KEYS.forEach((k) => { delete c[k]; }); return c; };
 function pushLayout(keep) {
   clearTimeout(pushT); pushT = null;
@@ -1154,7 +1157,7 @@ function applySound() {
 function setSound(id) { SOUND = id; applySound(); }
 async function tileCaps(id) {
   const c = await caps(id), t = tiles[id];
-  t.el.querySelector('.sndb').hidden = !c.audio || curMode() !== 'video';
+  t.el.querySelector('.sndb').hidden = !c.audio || camMode(id) !== 'video';
 }
 async function sendPtz(cmd) {
   if (!fullId) return;
@@ -1270,6 +1273,7 @@ function makeTile(id) {
       '<span class="dot"></span><span class="name"></span><span class="tag"></span>' +
       '<span class="acts">' +
         '<button class="zl" hidden title="Revenir à 1×"></button>' +
+        '<button class="act txtb modeb" aria-label="Vidéo ou images pour ' + names[id] + '"></button>' +
         '<button class="act hdb" hidden aria-pressed="true" aria-label="Pleine définition pour ' + names[id] + '" title="Pleine définition — cliquer pour réduire la qualité">HD</button>' +
         (PIP_OK ? '<button class="act pipb" aria-label="Incrustation (PiP) de ' + names[id] + '" title="Incrustation (PiP)">' + svg('<rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="12" width="8" height="6" rx="1" fill="currentColor"/>') + '</button>' : '') +
         '<button class="act sndb" hidden aria-pressed="false" aria-label="Son de ' + names[id] + '" title="Activer le son">' + svg('<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/>') + '</button>' +
@@ -1297,6 +1301,14 @@ function makeTile(id) {
   zl.onclick = (e) => { e.stopPropagation(); t.zoom.reset(); };
   el.querySelector('.fsb').onclick = (e) => { e.stopPropagation(); openFull(id); };
   el.querySelector('.sndb').onclick = (e) => { e.stopPropagation(); setSound(SOUND === id ? null : id); };
+  // Vidéo / Images pour cette caméra seulement
+  el.querySelector('.modeb').onclick = (e) => {
+    e.stopPropagation();
+    const key = isMobile() ? 'mcmode' : 'cmode', m = Object.assign({}, S[key]);
+    const next = camMode(id) === 'video' ? 'image' : 'video';
+    if (next === curMode()) delete m[id]; else m[id] = next;
+    S[key] = m; save(); layout();
+  };
   // HD : qualité réduite au choix, par appareil (un ordinateur tient la pleine définition, un téléphone pas forcément)
   el.querySelector('.hdb').onclick = (e) => { e.stopPropagation(); S.sd = Object.assign({}, S.sd); if (S.sd[id]) delete S.sd[id]; else S.sd[id] = true; save(); layout(); };
   // barre de la tuile : choix enregistré avec la disposition (donc dans le profil)
@@ -1465,7 +1477,10 @@ function layout() {
     styleTile(id);
     // Sur mobile, seules les tuiles visibles à l'écran sont lues
     if (isMobile() && t.visible === false) { if (t.player && !(pip && pip.t === t)) { t.player.stop(); t.player = null; } return; }
-    const mode = curMode();
+    const mode = camMode(id);
+    const mb = t.el.querySelector('.modeb'); mb.textContent = mode === 'video' ? 'VID' : 'IMG';
+    mb.setAttribute('aria-pressed', String(mode === 'video'));
+    mb.title = mode === 'video' ? 'Vidéo en direct — cliquer pour passer cette caméra en images (1 par seconde, plus léger)' : 'Images (1 par seconde) — cliquer pour passer cette caméra en vidéo en direct';
     t.el.classList.toggle('nobar', (view().nobar || []).includes(id));
     // Pleine définition par défaut ; le bouton HD (choix par appareil) passe une caméra en qualité réduite :
     // flux léger « camera_sub » en vidéo, image de la détection de Frigate en mode Images
@@ -3965,7 +3980,7 @@ async function boot() {
   $('#barsOn').onclick = () => { S.bars = true; save(); layout(); };
   $('#editBtn').onclick = () => setEditing(!editing);
   $('#resetBtn').onclick = () => { if (isTall()) S.views[S.current].portrait = portraitOf(defaultView(cams)); else { const p = S.views[S.current].portrait; S.views[S.current] = defaultView(cams); if (p) S.views[S.current].portrait = p; } save(); layout(); };
-  document.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => { if (isMobile()) S.mmode = b.dataset.mode; else S.mode = b.dataset.mode; save(); layout(); }; });
+  document.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => { if (isMobile()) { S.mmode = b.dataset.mode; S.mcmode = {}; } else { S.mode = b.dataset.mode; S.cmode = {}; } save(); layout(); }; });
   document.querySelectorAll('[data-mcols]').forEach((b) => { b.onclick = () => { S.mcols = Number(b.dataset.mcols); save(); layout(); }; });
   // Passage bureau <-> mobile (rotation, redimensionnement)
   const onMQ = () => { if (isMobile() && editing) setEditing(false); if (route === 'live') layout(); };
