@@ -946,7 +946,7 @@ let remoteReady = false, pushT = null;
 const lkey = () => KEY + (ME.user ? ':' + ME.user : '');
 const syncable = () => !ME.guest && (!!ME.user || !ME.auth);
 // Propres à chaque écran (non partagés) : vue affichée, mode vigie, mise en avant, menu, mode vidéo/images…
-const LOCAL_KEYS = ['current', 'rotate', 'spot', 'nav', 'mode', 'mmode', 'mcols', 'fill', 'bars', 'hd'];
+const LOCAL_KEYS = ['current', 'rotate', 'spot', 'nav', 'mode', 'mmode', 'mcols', 'fill', 'bars', 'sd'];
 const shared = (o) => { const c = Object.assign({}, o); LOCAL_KEYS.forEach((k) => { delete c[k]; }); return c; };
 function pushLayout(keep) {
   clearTimeout(pushT); pushT = null;
@@ -1265,7 +1265,7 @@ function makeTile(id) {
       '<span class="dot"></span><span class="name"></span><span class="tag"></span>' +
       '<span class="acts">' +
         '<button class="zl" hidden title="Revenir à 1×"></button>' +
-        '<button class="act hdb" hidden aria-pressed="false" aria-label="Pleine définition pour ' + names[id] + '" title="Pleine définition (HD) pour cette caméra">HD</button>' +
+        '<button class="act hdb" hidden aria-pressed="true" aria-label="Pleine définition pour ' + names[id] + '" title="Pleine définition — cliquer pour réduire la qualité">HD</button>' +
         (PIP_OK ? '<button class="act pipb" aria-label="Incrustation (PiP) de ' + names[id] + '" title="Incrustation (PiP)">' + svg('<rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="12" width="8" height="6" rx="1" fill="currentColor"/>') + '</button>' : '') +
         '<button class="act sndb" hidden aria-pressed="false" aria-label="Son de ' + names[id] + '" title="Activer le son">' + svg('<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/>') + '</button>' +
         '<button class="act fsb" aria-label="Plein écran ' + names[id] + '" title="Plein écran">' + svg('<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>') + '</button>' +
@@ -1291,8 +1291,8 @@ function makeTile(id) {
   zl.onclick = (e) => { e.stopPropagation(); t.zoom.reset(); };
   el.querySelector('.fsb').onclick = (e) => { e.stopPropagation(); openFull(id); };
   el.querySelector('.sndb').onclick = (e) => { e.stopPropagation(); setSound(SOUND === id ? null : id); };
-  // HD : choix par appareil (un ordinateur tient la pleine définition, un téléphone pas forcément)
-  el.querySelector('.hdb').onclick = (e) => { e.stopPropagation(); S.hd = Object.assign({}, S.hd); if (S.hd[id]) delete S.hd[id]; else S.hd[id] = true; save(); layout(); };
+  // HD : qualité réduite au choix, par appareil (un ordinateur tient la pleine définition, un téléphone pas forcément)
+  el.querySelector('.hdb').onclick = (e) => { e.stopPropagation(); S.sd = Object.assign({}, S.sd); if (S.sd[id]) delete S.sd[id]; else S.sd[id] = true; save(); layout(); };
   // barre de la tuile : choix enregistré avec la disposition (donc dans le profil)
   const setBar = (show) => { const v = view(); v.nobar = (v.nobar || []).filter((x) => x !== id); if (!show) v.nobar.push(id); save(); layout(); };
   el.querySelector('.barb').onclick = (e) => { e.stopPropagation(); setBar(false); };
@@ -1431,16 +1431,13 @@ function layout() {
     // Sur mobile, seules les tuiles visibles à l'écran sont lues
     if (isMobile() && t.visible === false) { if (t.player && !(pip && pip.t === t)) { t.player.stop(); t.player = null; } return; }
     const mode = curMode();
-    // flux basse définition sauf pour une tuile affichée en grand (plus de 1280 pixels réels de large)
-    const sub = subOf(id), hd = !!(S.hd && S.hd[id]);
     t.el.classList.toggle('nobar', (view().nobar || []).includes(id));
-    // flux basse définition sauf si HD est demandé pour cette caméra, ou pour une tuile affichée en grand
-    const big = t.el.offsetWidth * (window.devicePixelRatio || 1) > 1280, src = hd || big ? null : sub;
-    // en mode Images, HD vaut aussi sans flux léger : l'image vient alors du flux principal au lieu de la détection
-    const hdb = t.el.querySelector('.hdb'); hdb.hidden = !sub && mode === 'video'; hdb.setAttribute('aria-pressed', String(mode === 'video' ? src === null : hd));
-    hdb.title = hd ? 'Pleine définition (HD) demandée — cliquer pour revenir au flux léger'
-      : big ? 'Pleine définition automatique (tuile affichée en grand) — cliquer pour la garder en HD même plus petite'
-      : 'Passer cette caméra en pleine définition (HD)';
+    // Pleine définition par défaut ; le bouton HD (choix par appareil) passe une caméra en qualité réduite :
+    // flux léger « camera_sub » en vidéo, image de la détection de Frigate en mode Images
+    const sub = subOf(id), low = !!(S.sd && S.sd[id]) && (mode !== 'video' || !!sub);
+    const src = low ? sub : null, hd = !low;
+    const hdb = t.el.querySelector('.hdb'); hdb.hidden = mode === 'video' && !sub; hdb.setAttribute('aria-pressed', String(hd));
+    hdb.title = hd ? 'Pleine définition — cliquer pour réduire la qualité de cette caméra' : 'Qualité réduite — cliquer pour revenir en pleine définition';
     if (route === 'live' && !GR.players[id] && (!t.player || t.mode !== mode || t.src !== src || t.hd !== hd)) { if (t.player) t.player.stop(); t.mode = mode; t.src = src; t.hd = hd; t.player = mountPlayer(t.stage, id, mode, t.setState, undefined, src, hd); t.setState('connect'); }
     tileCaps(id);
   });
