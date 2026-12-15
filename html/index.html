@@ -1088,7 +1088,7 @@ class ImagePlayer {
     img.onload = () => { this.onState('live'); this.next(); };
     img.onerror = () => { this.onState('retry'); this.next(3000); };
     this.tick(); }
-  tick() { if (this.stopped) return; if (document.hidden) return this.next(1000); this.img.src = this.hd ? '/live/webrtc/api/frame.jpeg?src=' + encodeURIComponent(this.cam) + '&t=' + Date.now() : '/api/' + encodeURIComponent(this.cam) + '/latest.webp?h=' + this.h + '&t=' + Date.now(); }
+  tick() { if (this.stopped) return; if (document.hidden) return this.next(1000); this.img.src = this.hd ? '/api/go2rtc/api/frame.jpeg?src=' + encodeURIComponent(this.cam) + '&t=' + Date.now() : '/api/' + encodeURIComponent(this.cam) + '/latest.webp?h=' + this.h + '&t=' + Date.now(); }
   next(ms) { clearTimeout(this.t); if (!this.stopped) this.t = setTimeout(() => this.tick(), ms || 1000); }
   stop() { this.stopped = true; clearTimeout(this.t); this.img.onload = this.img.onerror = null; this.img.removeAttribute('src'); }
 }
@@ -1343,7 +1343,8 @@ setInterval(() => {
       VINFO[t.id] = { w: v.videoWidth, h: v.videoHeight, fps, lag, low: !!low, at: Date.now() };
       box.innerHTML = esc(txt) + (lost > 0.1 ? ' · <span class="warn">' + Math.round(lost * 100) + ' % perdues</span>' : '');
     } else if (img && img.naturalWidth) {
-      box.textContent = img.naturalWidth + '×' + img.naturalHeight + ' · image' + (t.hd ? '' : ' de détection');
+      const ip = t.player && t.player.p, full = !!(ip && ip.hd);   // ip.hd retombe à false si go2rtc ne répond pas
+      box.textContent = img.naturalWidth + '×' + img.naturalHeight + ' · image' + (full ? '' : ' de détection') + ' · 1/s';
       VINFO[t.id] = { w: img.naturalWidth, h: img.naturalHeight, img: true, at: Date.now() };
     } else box.textContent = '';
   });
