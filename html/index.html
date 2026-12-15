@@ -485,7 +485,7 @@ a[data-route][hidden]{display:none!important}
           <button id="spotBtn" aria-pressed="false" title="Affiche en grand quelques secondes la caméra qui détecte quelqu'un ou un véhicule">Mise en avant</button>
         </div>
         <div class="seg" role="group" aria-label="Type d'affichage">
-          <button data-mode="video">Vidéo</button><button data-mode="image">Images</button>
+          <button data-mode="video" title="Vidéo en direct, pleine définition (bouton HD de chaque tuile pour réduire)">Vidéo</button><button data-mode="image" title="Une image par seconde, celle de la détection de Frigate (basse définition) — plus léger">Images</button>
         </div>
         <div class="seg" role="group" aria-label="Cadrage">
           <button id="fillBtn" aria-pressed="false" title="Remplit chaque tuile quitte à rogner les bords ; sinon l'image est affichée en entier">Remplir</button>
@@ -1343,8 +1343,7 @@ setInterval(() => {
       VINFO[t.id] = { w: v.videoWidth, h: v.videoHeight, fps, lag, low: !!low, at: Date.now() };
       box.innerHTML = esc(txt) + (lost > 0.1 ? ' · <span class="warn">' + Math.round(lost * 100) + ' % perdues</span>' : '');
     } else if (img && img.naturalWidth) {
-      const ip = t.player && t.player.p, full = !!(ip && ip.hd);   // ip.hd retombe à false si go2rtc ne répond pas
-      box.textContent = img.naturalWidth + '×' + img.naturalHeight + ' · image' + (full ? '' : ' de détection') + ' · 1/s';
+      box.textContent = img.naturalWidth + '×' + img.naturalHeight + ' · image de détection · 1/s';
       VINFO[t.id] = { w: img.naturalWidth, h: img.naturalHeight, img: true, at: Date.now() };
     } else box.textContent = '';
   });
@@ -1470,10 +1469,11 @@ function layout() {
     t.el.classList.toggle('nobar', (view().nobar || []).includes(id));
     // Pleine définition par défaut ; le bouton HD (choix par appareil) passe une caméra en qualité réduite :
     // flux léger « camera_sub » en vidéo, image de la détection de Frigate en mode Images
-    const sub = subOf(id), low = !!(S.sd && S.sd[id]) && (mode !== 'video' || !!sub);
-    const src = low ? sub : null, hd = !low;
-    const hdb = t.el.querySelector('.hdb'); hdb.hidden = mode === 'video' && !sub; hdb.setAttribute('aria-pressed', String(hd));
-    hdb.title = hd ? 'Pleine définition — cliquer pour réduire la qualité de cette caméra' : 'Qualité réduite — cliquer pour revenir en pleine définition';
+    // (en mode Images, Frigate ne fournit que l'image de la détection : pas de choix de qualité)
+    const sub = subOf(id), low = !!(S.sd && S.sd[id]) && !!sub;
+    const src = low ? sub : null, hd = false;
+    const hdb = t.el.querySelector('.hdb'); hdb.hidden = mode !== 'video' || !sub; hdb.setAttribute('aria-pressed', String(!low));
+    hdb.title = !low ? 'Pleine définition — cliquer pour réduire la qualité de cette caméra' : 'Qualité réduite — cliquer pour revenir en pleine définition';
     if (route === 'live' && !GR.players[id] && (!t.player || t.mode !== mode || t.src !== src || t.hd !== hd)) { if (t.player) t.player.stop(); t.mode = mode; t.src = src; t.hd = hd; t.player = mountPlayer(t.stage, id, mode, t.setState, undefined, src, hd); t.setState('connect'); }
     tileCaps(id);
   });
