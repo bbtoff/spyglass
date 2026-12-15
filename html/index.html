@@ -145,6 +145,10 @@ main{position:relative}
 .tag{font-size:11px;font-weight:700;color:#0E1114;background:var(--accent);padding:1px 6px;border-radius:4px;white-space:nowrap}
 .tag:empty{display:none}
 .dims{margin-left:auto;font-size:11px;color:var(--muted);display:none}
+/* ce que l'on regarde réellement : définition, cadence, retard sur le direct (discret, en bas à gauche) */
+.tile .vinfo{position:absolute;left:6px;bottom:6px;z-index:2;font:10px/1.3 ui-monospace,Consolas,monospace;color:#C9D1D9;background:rgba(10,12,14,.55);padding:1px 5px;border-radius:4px;pointer-events:none;opacity:.8;white-space:nowrap}
+.tile .vinfo:empty,.app.bars-off .tile .vinfo,.editing .tile .vinfo{display:none}
+.tile .vinfo .warn{color:#F5A524}
 .mini{width:28px;height:28px;border-radius:6px;border:0;background:#1F252B;display:none;align-items:center;justify-content:center;cursor:pointer;flex:none;color:#C9D1D9}
 .editing .dims{display:block}
 .editing .mini{display:flex}
@@ -1275,6 +1279,7 @@ function makeTile(id) {
       '<span class="dims mono"></span>' +
       '<button class="mini hide" aria-label="Masquer ' + names[id] + '">' + svg('<path d="M17.9 17.9A10 10 0 0 1 12 20c-7 0-10-8-10-8a18 18 0 0 1 4.1-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 10 8 10 8a18 18 0 0 1-2.2 3.2M1 1l22 22"/>') + '</button>' +
     '</div>' +
+    '<span class="vinfo" aria-hidden="true"></span>' +
     '<button class="barshow" aria-label="Afficher la barre de ' + names[id] + '" title="Afficher la barre">' + svg('<path d="m6 9 6 6 6-6"/>') + '</button>' +
     ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se'].map((d) => '<span class="rz' + (d.length > 1 ? ' c' : '') + '" data-d="' + d + '" title="Redimensionner (Maj : sans garder le format)"></span>').join('');
   el.querySelector('.name').textContent = names[id];
@@ -1314,6 +1319,35 @@ function makeTile(id) {
   t.wake = autoHide(el);
   return t;
 }
+// ---------- ce que l'on regarde : définition, cadence réelle, retard sur le direct ----------
+const VINFO = {};   // dernière mesure par caméra (reprise dans la page Système)
+let vinfoPrev = {};
+setInterval(() => {
+  if (route !== 'live' || document.hidden) return;
+  const now = performance.now();
+  Object.values(tiles).forEach((t) => {
+    const box = t.el.querySelector('.vinfo'); if (!box || t.el.style.display === 'none') return;
+    const v = t.stage.querySelector(':scope > video'), img = t.stage.querySelector(':scope > img');
+    const low = t.src && t.src !== t.id ? ' · léger' : '';
+    if (v && v.videoWidth) {
+      const q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null, p = vinfoPrev[t.id];
+      const lag = v.buffered.length ? v.buffered.end(v.buffered.length - 1) - v.currentTime : null;
+      let fps = null, lost = 0;
+      if (q && p && p.v === v && now > p.at) {
+        const df = q.totalVideoFrames - p.f, dd = q.droppedVideoFrames - p.d;
+        fps = df / ((now - p.at) / 1000); lost = df > 0 ? dd / df : 0;
+      }
+      if (q) vinfoPrev[t.id] = { v, f: q.totalVideoFrames, d: q.droppedVideoFrames, at: now };
+      if (fps == null) return;
+      const txt = v.videoWidth + '×' + v.videoHeight + ' · ' + Math.round(fps) + ' i/s' + (lag != null ? ' · retard ' + lag.toFixed(1).replace('.', ',') + ' s' : '') + low;
+      VINFO[t.id] = { w: v.videoWidth, h: v.videoHeight, fps, lag, low: !!low, at: Date.now() };
+      box.innerHTML = esc(txt) + (lost > 0.1 ? ' · <span class="warn">' + Math.round(lost * 100) + ' % perdues</span>' : '');
+    } else if (img && img.naturalWidth) {
+      box.textContent = img.naturalWidth + '×' + img.naturalHeight + ' · image' + (t.hd ? '' : ' de détection');
+      VINFO[t.id] = { w: img.naturalWidth, h: img.naturalHeight, img: true, at: Date.now() };
+    } else box.textContent = '';
+  });
+}, 2000);
 // Une seule caméra affichée (accès invité, vue réduite à une caméra) : elle prend toute la largeur
 // et toute la hauteur disponible, image entière (sans rognage)
 const isSolo = () => { const v = view(); return !editing && !MQ.matches && cams.filter((id) => !v.hidden.includes(id)).length === 1; };
@@ -3354,10 +3388,11 @@ async function loadSystem() {
   html += card('Détection', (s.detection_fps || 0).toFixed(1) + ' i/s', 'Caméras : ' + (s.camera_fps || 0).toFixed(0) + ' i/s · ignorées : ' + (s.skipped_fps || 0).toFixed(1), null);
   $('#sysTop').innerHTML = html;
   const qual = { good: 'bonne', fair: 'moyenne', poor: 'faible' };
-  $('#sysCams').innerHTML = '<thead><tr><th>Caméra</th><th class="n">Images/s</th><th class="n">Détection/s</th><th class="n">Ignorées</th><th>Connexion</th><th class="n">Reconnexions (1 h)</th><th class="n">CPU ffmpeg</th><th class="n">CPU détection</th><th class="n">Stockage</th><th class="n">Débit</th></tr></thead><tbody>' +
+  $('#sysCams').innerHTML = '<thead><tr><th>Caméra</th><th class="n" title="Images analysées par Frigate pour la détection (flux de détection, réglage detect.fps) — ce n’est pas la cadence du direct">Analyse (i/s)</th><th class="n" title="Dernière mesure du direct affiché sur cet appareil, dans la grille">Direct (vu ici)</th><th class="n">Détection/s</th><th class="n">Ignorées</th><th>Connexion</th><th class="n">Reconnexions (1 h)</th><th class="n">CPU ffmpeg</th><th class="n">CPU détection</th><th class="n">Stockage</th><th class="n">Débit</th></tr></thead><tbody>' +
     Object.entries(s.cameras || {}).map(([id, c]) => {
       const sto = st[id] || {};
-      return '<tr><td>' + esc(camName(id)) + '</td><td class="n">' + (c.camera_fps || 0).toFixed(1) + '</td><td class="n">' + (c.detection_fps || 0).toFixed(1) + '</td><td class="n">' + (c.skipped_fps || 0).toFixed(1) + '</td>' +
+      const vi = VINFO[id], vtxt = !vi ? '—' : vi.w + '×' + vi.h + (vi.img ? ' image' : ' · ' + Math.round(vi.fps) + ' i/s');
+      return '<tr><td>' + esc(camName(id)) + '</td><td class="n">' + (c.camera_fps || 0).toFixed(1) + '</td><td class="n">' + esc(vtxt) + '</td><td class="n">' + (c.detection_fps || 0).toFixed(1) + '</td><td class="n">' + (c.skipped_fps || 0).toFixed(1) + '</td>' +
         '<td class="q-' + esc(c.connection_quality || '') + '">' + esc(qual[c.connection_quality] || c.connection_quality || '—') + '</td><td class="n">' + (c.reconnects_last_hour != null ? c.reconnects_last_hour : '—') + '</td>' +
         '<td class="n">' + esc(c.ffmpeg_cpu || '—') + ' %</td><td class="n">' + esc(c.detect_cpu || '—') + ' %</td>' +
         '<td class="n">' + (sto.usage != null ? gb(sto.usage) : '—') + '</td><td class="n">' + (sto.bandwidth != null ? (sto.bandwidth / 1024).toFixed(1) + ' Go/h' : '—') + '</td></tr>';
