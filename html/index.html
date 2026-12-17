@@ -233,8 +233,9 @@ nav:not(.tabbar) a.ext{margin-top:12px;color:var(--muted);font-size:13px}
 .timeline{position:relative;height:64px;border-radius:10px;background:#13181C;border:1px solid var(--line);cursor:pointer;user-select:none;touch-action:none}
 .tl-hours{position:absolute;left:0;right:0;top:0;height:18px}
 .tl-clip{position:absolute;inset:0;overflow:hidden;border-radius:10px;pointer-events:none}
-.tlzoom{display:flex;align-items:center;gap:8px;margin:6px 0 0}
-.tlzoom .lbl{font-size:12px;color:var(--muted)}
+.pctl .pzoom{margin-left:auto}
+.pctl .pclock{min-width:9ch}
+.recbar{margin:10px 0 6px}
 .tl-hours span{position:absolute;top:2px;transform:translateX(-50%);font-size:10px;color:var(--muted)}
 .tl-hours span::after{content:"";position:absolute;left:50%;top:14px;height:46px;border-left:1px solid #1F252B}
 .tl-track{position:absolute;left:0;right:0;top:22px;bottom:8px}
@@ -242,6 +243,7 @@ nav:not(.tabbar) a.ext{margin-top:12px;color:var(--muted);font-size:13px}
 .tl-track b{position:absolute;top:18px;height:14px;border-radius:2px;min-width:3px}
 .tl-head{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;pointer-events:none}
 .tl-sel{position:absolute;top:18px;bottom:4px;background:rgba(245,165,36,.18);border-left:2px solid var(--accent);border-right:2px solid var(--accent);pointer-events:none}
+.timeline.zoomed{cursor:grab}.timeline.panning{cursor:grabbing}
 .gbar{position:sticky;bottom:0;z-index:15;margin-top:10px;padding:10px 12px 12px;border-radius:12px;background:rgba(14,17,20,.94);backdrop-filter:blur(6px);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
 .gbar[hidden]{display:none}
 .app.editing .gbar{display:none}
@@ -299,22 +301,16 @@ nav .whoami{margin-top:auto}
 .tabbar,.mobileonly{display:none!important}
 @media (max-width: 768px){
   .fbar{padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:6px}
-  .fbar .fbrow{gap:6px}
-  .fbar .btn,.fbar .seg button{padding:5px 8px;font-size:12px;min-height:0}
-  .fbar .seg{padding:2px}
-  .fbar #fHint{display:none}
-  .fbar #fClock{font-size:12px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .fbar .jumps{order:3;width:100%;justify-content:space-between}
-  .fbar #fRate{order:4}
-  .fbar [aria-label="Zoom de la frise"]{order:5;margin-left:auto}
   .gbar{bottom:calc(60px + env(safe-area-inset-bottom));padding:8px;gap:6px}
-  .gbar .fbrow{gap:6px}
-  .gbar .btn,.gbar .seg button{padding:5px 8px;font-size:12px;min-height:0}
-  .gbar .seg{padding:2px}
-  .gbar #gClock{font-size:12px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .gbar .jumps{order:3;width:100%;justify-content:space-between}
-  .gbar #gRate{order:4}
-  .gbar [aria-label="Zoom de la frise"]{order:5}
+  /* barres de relecture (vue en grand, sous la grille, enregistrements) : même disposition compacte */
+  .pctl .fbrow{gap:6px}
+  .pctl .btn,.pctl .seg button{padding:5px 8px;font-size:12px;min-height:0}
+  .pctl .seg{padding:2px}
+  .pctl .phint{display:none}
+  .pctl .pclock{font-size:12px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pctl .jumps{order:3;width:100%;justify-content:space-between}
+  .pctl .prate{order:4}
+  .pctl .pzoom{order:5;margin-left:auto}
   .mobileonly{display:flex!important}
   .desktoponly{display:none!important}
   nav[aria-label="Navigation principale"]{display:none}
@@ -509,10 +505,10 @@ a[data-route][hidden]{display:none!important}
     </div>
 
     <section id="grid" aria-label="Grille de caméras"></section>
-    <div class="gbar" id="gBar" hidden>
+    <div class="gbar pctl" id="gBar" hidden>
       <div class="fbrow">
         <button class="btn" id="gLive" aria-pressed="true"><span class="dot" style="background:#FF5A5A"></span>Direct</button>
-        <span class="mono" id="gClock">En direct</span>
+        <span class="mono pclock" id="gClock">En direct</span>
         <div class="jumps" role="group" aria-label="Se déplacer dans l'enregistrement">
           <button class="btn" data-gj="prev" title="Événement précédent ( [ )">⏮</button>
           <button class="btn" data-gj="-60" title="Reculer d'une minute (Maj + ←)">−1 min</button>
@@ -521,9 +517,9 @@ a[data-route][hidden]{display:none!important}
           <button class="btn" data-gj="60" title="Avancer d'une minute (Maj + →)">+1 min</button>
           <button class="btn" data-gj="next" title="Événement suivant ( ] )">⏭</button>
         </div>
-        <div class="seg" role="group" aria-label="Vitesse de relecture" id="gRate"><button data-grate="1" aria-pressed="true">1×</button><button data-grate="2">2×</button><button data-grate="4">4×</button><button data-grate="8">8×</button><button data-grate="16">16×</button></div>
-        <span class="muted desktoponly" style="font-size:12px">Survole la frise : chaque caméra montre ce moment · clic pour revoir</span>
-        <div class="seg" role="group" aria-label="Zoom de la frise" style="margin-left:auto"><button data-gz="out" aria-label="Dézoomer">−</button><button data-gz="in" aria-label="Zoomer">+</button><button data-gz="all">24 h</button></div>
+        <div class="seg prate" role="group" aria-label="Vitesse de relecture" id="gRate"><button data-grate="1" aria-pressed="true">1×</button><button data-grate="2">2×</button><button data-grate="4">4×</button><button data-grate="8">8×</button><button data-grate="16">16×</button></div>
+        <span class="muted phint" style="font-size:12px">Survol : aperçu · clic : lecture · zoomée : glisser</span>
+        <div class="seg pzoom" role="group" aria-label="Zoom de la frise"><button data-gz="out" aria-label="Dézoomer">−</button><button data-gz="in" aria-label="Zoomer">+</button><button data-gz="all">24 h</button></div>
       </div>
       <div class="timeline" id="gTl" aria-label="Frise des 24 dernières heures, toutes caméras">
         <div class="tl-clip"><div class="tl-hours" id="gHours"></div><div class="tl-track" id="gTrack"></div><div class="tl-head" id="gHead" hidden></div></div>
@@ -565,21 +561,25 @@ a[data-route][hidden]{display:none!important}
         <select id="recCam" aria-label="Caméra"></select>
         <select id="recAdd" aria-label="Synchroniser une autre caméra"></select>
         <div class="daynav"><button class="btn icon" data-rday="-1" aria-label="Jour précédent">‹</button><input type="date" id="recDay" aria-label="Jour"><button class="btn icon" data-rday="1" aria-label="Jour suivant">›</button></div>
-        <span class="clock mono" id="recClock">--:--:--</span>
-        <div class="seg" role="group" aria-label="Vitesse" id="recSpeed">
-          <button data-rate="1">1×</button><button data-rate="2">2×</button><button data-rate="4">4×</button><button data-rate="8">8×</button><button data-rate="16">16×</button>
+      </div>
+      <div class="recwrap">
+        <div class="recgrid" id="recGrid">
+          <div class="recvideo"><video id="recVideo" controls playsinline muted></video><span class="xname" id="recMainName" hidden></span><div class="msg" id="recMsg">Choisis un moment sur la frise.</div></div>
         </div>
-        <div class="jumps" role="group" aria-label="Se déplacer dans l'enregistrement">
+        <div class="recbar pctl">
+          <div class="fbrow">
+            <span class="mono pclock" id="recClock">--:--:--</span>
+            <div class="jumps" role="group" aria-label="Se déplacer dans l'enregistrement">
           <button class="btn" data-rj="prev" title="Événement précédent ( [ )">⏮</button>
           <button class="btn" data-rj="-60" title="Reculer d'une minute (Maj + ←)">−1 min</button>
           <button class="btn" id="recBack" title="Reculer de 10 s (←)">−10 s</button><button class="btn" id="recFwd" title="Avancer de 10 s (→)">+10 s</button>
           <button class="btn" data-rj="60" title="Avancer d'une minute (Maj + →)">+1 min</button>
           <button class="btn" data-rj="next" title="Événement suivant ( ] )">⏭</button>
-        </div>
-      </div>
-      <div class="recwrap">
-        <div class="recgrid" id="recGrid">
-          <div class="recvideo"><video id="recVideo" controls playsinline muted></video><span class="xname" id="recMainName" hidden></span><div class="msg" id="recMsg">Choisis un moment sur la frise.</div></div>
+            </div>
+            <div class="seg prate" role="group" aria-label="Vitesse de relecture" id="recSpeed"><button data-rate="1">1×</button><button data-rate="2">2×</button><button data-rate="4">4×</button><button data-rate="8">8×</button><button data-rate="16">16×</button></div>
+            <span class="muted phint" style="font-size:12px">Survol : aperçu · clic : lecture · zoomée : glisser</span>
+            <div class="seg pzoom" role="group" aria-label="Zoom de la frise" id="recZoom"><button data-z="out" aria-label="Dézoomer">−</button><button data-z="in" aria-label="Zoomer">+</button><button data-z="all">24 h</button></div>
+          </div>
         </div>
         <div class="timeline" id="recTl" aria-label="Frise de la journée" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="86400" aria-valuenow="0">
           <div class="tl-clip">
@@ -589,12 +589,6 @@ a[data-route][hidden]{display:none!important}
             <div class="tl-head" id="recHead" hidden></div>
           </div>
           <div class="tl-tip mono" id="recTip" hidden></div>
-        </div>
-        <div class="tlzoom">
-          <div class="seg" role="group" aria-label="Zoom de la frise" id="recZoom">
-            <button data-z="out" title="Dézoomer la frise" aria-label="Dézoomer la frise">−</button><button data-z="in" title="Zoomer la frise" aria-label="Zoomer la frise">+</button><button data-z="all" title="Toute la journée">24 h</button>
-          </div>
-          <span class="lbl" id="recZoomLbl">Molette ou pincement sur la frise pour zoomer</span>
         </div>
         <div class="toolbar">
           <span class="legend"><i style="background:#3A6EA5"></i>Enregistré <i style="background:var(--accent)"></i>Alerte <i style="background:#4C9AFF"></i>Détection</span>
@@ -817,7 +811,7 @@ a[data-route][hidden]{display:none!important}
 
 <div class="full" id="full" role="dialog" aria-modal="true" aria-label="Caméra en plein écran">
   <div class="stage" id="fullStage"></div>
-  <div class="top"><span class="dot" id="fullDot" style="background:#FF5A5A"></span><strong id="fullName"></strong><span class="tag" id="fullTag"></span><span class="tag" id="fullAuto" hidden>Mise en avant auto</span><span class="sp"></span><button class="btn" id="fSnd" hidden aria-pressed="false">Son</button><button class="btn" id="fTalk" hidden aria-pressed="false" title="Parler dans le haut-parleur de la caméra">Parler</button><button class="btn" id="fullClose">Fermer (Échap)</button></div>
+  <div class="top"><span class="dot" id="fullDot" style="background:#FF5A5A"></span><strong id="fullName"></strong><span class="tag" id="fullTag"></span><span class="tag" id="fullAuto" hidden>Mise en avant auto</span><span class="sp"></span><button class="btn" id="fMode" title="Vidéo ou images pour cette caméra en grand">VID</button><button class="btn" id="fSnd" hidden aria-pressed="false">Son</button><button class="btn" id="fTalk" hidden aria-pressed="false" title="Parler dans le haut-parleur de la caméra">Parler</button><button class="btn" id="fullClose">Fermer (Échap)</button></div>
   <div class="ptz" id="fPtz" hidden role="group" aria-label="Orienter la caméra">
     <span></span><button data-ptz="move_up" aria-label="Haut">▲</button><span></span>
     <button data-ptz="move_left" aria-label="Gauche">◀</button><span></span><button data-ptz="move_right" aria-label="Droite">▶</button>
@@ -825,10 +819,10 @@ a[data-route][hidden]{display:none!important}
     <div class="zr" id="fPtzZoom"><button data-ptz="zoom_out" aria-label="Dézoomer">−</button><button data-ptz="zoom_in" aria-label="Zoomer">+</button></div>
     <select id="fPtzPreset" aria-label="Position mémorisée"></select>
   </div>
-  <div class="fbar" id="fBar" hidden>
+  <div class="fbar pctl" id="fBar" hidden>
     <div class="fbrow">
       <button class="btn" id="fLive" aria-pressed="true"><span class="dot" style="background:#FF5A5A"></span>Direct</button>
-      <span class="mono" id="fClock">En direct</span>
+      <span class="mono pclock" id="fClock">En direct</span>
       <div class="jumps" role="group" aria-label="Se déplacer dans l'enregistrement">
         <button class="btn" data-fj="prev" title="Événement précédent ( [ )">⏮</button>
         <button class="btn" data-fj="-60" title="Reculer d'une minute (Maj + ←)">−1 min</button>
@@ -837,11 +831,11 @@ a[data-route][hidden]{display:none!important}
         <button class="btn" data-fj="60" title="Avancer d'une minute (Maj + →)">+1 min</button>
         <button class="btn" data-fj="next" title="Événement suivant ( ] )">⏭</button>
       </div>
-      <div class="seg" role="group" aria-label="Vitesse de relecture" id="fRate"><button data-frate="1" aria-pressed="true">1×</button><button data-frate="2">2×</button><button data-frate="4">4×</button><button data-frate="8">8×</button><button data-frate="16">16×</button></div>
-      <span class="muted" id="fHint" style="font-size:12px">Survole ou glisse sur la frise pour voir · clic pour revoir</span>
+      <div class="seg prate" role="group" aria-label="Vitesse de relecture" id="fRate"><button data-frate="1" aria-pressed="true">1×</button><button data-frate="2">2×</button><button data-frate="4">4×</button><button data-frate="8">8×</button><button data-frate="16">16×</button></div>
+      <span class="muted phint" id="fHint" style="font-size:12px">Survol : aperçu · clic : lecture · zoomée : glisser</span>
       <button class="btn" id="fExport" hidden title="Crée un export d'une minute avant à une minute après ce moment">Exporter ces 2 minutes</button>
       <button class="btn" id="fExportGo" hidden>Ouvrir les exports</button>
-      <div class="seg" role="group" aria-label="Zoom de la frise" style="margin-left:auto"><button data-fz="out" aria-label="Dézoomer">−</button><button data-fz="in" aria-label="Zoomer">+</button><button data-fz="all">24 h</button></div>
+      <div class="seg pzoom" role="group" aria-label="Zoom de la frise"><button data-fz="out" aria-label="Dézoomer">−</button><button data-fz="in" aria-label="Zoomer">+</button><button data-fz="all">24 h</button></div>
     </div>
     <div class="timeline" id="fTl" aria-label="Frise des 24 dernières heures">
       <div class="tl-clip"><div class="tl-hours" id="fHours"></div><div class="tl-track" id="fTrack"></div><div class="tl-head" id="fHead" hidden></div></div>
@@ -954,7 +948,7 @@ let remoteReady = false, pushT = null;
 const lkey = () => KEY + (ME.user ? ':' + ME.user : '');
 const syncable = () => !ME.guest && (!!ME.user || !ME.auth);
 // Propres à chaque écran (non partagés) : vue affichée, mode vigie, mise en avant, menu, mode vidéo/images…
-const LOCAL_KEYS = ['current', 'rotate', 'spot', 'nav', 'mode', 'mmode', 'mcols', 'fill', 'bars', 'sd', 'cmode', 'mcmode'];
+const LOCAL_KEYS = ['current', 'rotate', 'spot', 'nav', 'mode', 'mmode', 'mcols', 'fill', 'bars', 'sd', 'cmode', 'mcmode', 'fmode'];
 const shared = (o) => { const c = Object.assign({}, o); LOCAL_KEYS.forEach((k) => { delete c[k]; }); return c; };
 function pushLayout(keep) {
   clearTimeout(pushT); pushT = null;
@@ -1548,16 +1542,28 @@ function openFull(id) {
     $('#fullTag').after(zl);
     fullZoom = zoomable(f, $('#fullStage'), (z) => { zl.hidden = z.s <= 1.001; zl.textContent = z.s.toFixed(1) + '×'; });
     zl.onclick = () => fullZoom.reset();
-    f.addEventListener('dblclick', (e) => { if (!e.target.closest('.top')) fullZoom.reset(); });
+    f.addEventListener('dblclick', (e) => {
+      if (e.target.closest('.top, .fbar, .ptz')) return;
+      const z = $('#fullStage')._z;
+      if (z && z.s > 1.001) fullZoom.reset(); else closeFull();   // image zoomée : retour à 1× ; sinon retour à la grille
+    });
   }
   fullZoom.reset();
   if (!f._wake) f._wake = autoHide(f); f._wake();
-  // Plein écran : toujours en vidéo, même si la grille est en images
-  fullPlayer = mountPlayer($('#fullStage'), id, 'video', () => {}, 1080);
+  fullMount(id);
   $('#fSnd').hidden = $('#fTalk').hidden = $('#fPtz').hidden = true;
   fullCaps(id);
   ltOpen(id);
   $('#fullClose').focus();
+}
+// Vue en grand : vidéo par défaut ; « IMG » passe cette caméra en images (choix par appareil)
+const fullMode = (id) => ((S.fmode || {})[id] === 'image' ? 'image' : 'video');
+function fullMount(id) {
+  if (fullPlayer) fullPlayer.stop();
+  const m = fullMode(id), b = $('#fMode');
+  fullPlayer = mountPlayer($('#fullStage'), id, m, () => {}, 1080);
+  b.textContent = m === 'video' ? 'VID' : 'IMG'; b.setAttribute('aria-pressed', String(m === 'video'));
+  b.title = m === 'video' ? 'Vidéo en direct — cliquer pour passer en images (1 par seconde, plus léger)' : 'Images (1 par seconde) — cliquer pour passer en vidéo en direct';
 }
 function closeFull() { talkStop(); $('#fPtz').hidden = true; ltStop(); if (fullPlayer) fullPlayer.stop(); fullPlayer = null; fullId = null; $('#full').classList.remove('on'); spot.auto = false; spot.rotFull = false; $('#fullAuto').hidden = true; applySound(); }
 
@@ -1614,6 +1620,21 @@ function makeScrub(cls, height) {
     unload() { this.stop(); frac = null; v.removeAttribute('src'); delete v.dataset.src; try { v.load(); } catch (e) {} }   // arrête le téléchargement de l'aperçu
   };
 }
+// Frise zoomée : glisser la déplace de gauche à droite ; un simple clic garde son effet (lire à cet instant)
+function tlPan(tl, zoomed, getA, getL, set) {
+  let p = null;
+  return {
+    down(e) { p = zoomed() ? { x: e.clientX, a: getA(), moved: false } : null; },
+    move(e) {
+      if (!p) return false;
+      const dx = e.clientX - p.x; if (!p.moved && Math.abs(dx) < 5) return false;
+      p.moved = true; tl.classList.add('panning');
+      set(p.a - dx / tl.getBoundingClientRect().width * getL(), getL()); return true;
+    },
+    up() { const m = !!(p && p.moved); p = null; tl.classList.remove('panning'); return m; },
+    cancel() { p = null; tl.classList.remove('panning'); }
+  };
+}
 function tlPreview(tl, camFn, spansFn) {
   const sc = makeScrub('tl-prev', 180), box = sc.box; box.hidden = true; tl.appendChild(box);
   return {
@@ -1664,6 +1685,7 @@ function grSetView(a, L) {
   grRender();
 }
 function grRender() {
+  $('#gTl').classList.toggle('zoomed', GR.vL != null);
   const a = grA(), L = grL(), pct = (w) => Math.max(-1, Math.min(101, (w - a) / L * 100)), st = tlStep(L);
   let hrs = '';
   for (let w = Math.ceil(a / st) * st; w <= a + L; w += st) { const d = new Date(w * 1000); hrs += '<span style="left:' + ((w - a) / L * 100) + '%">' + (st >= 3600 ? pad(d.getHours()) + 'h' : pad(d.getHours()) + ':' + pad(d.getMinutes())) + '</span>'; }
@@ -1793,10 +1815,14 @@ function wireGridTimeline() {
     const w = wAt(e).w, L = grL(), nL = Math.max(300, Math.min(GR.L, L * Math.exp(e.deltaY * 0.0025)));
     grSetView(w - (w - grA()) / L * nL, nL);
   }, { passive: false });
-  tl.addEventListener('pointerdown', (e) => { GR.down = true; try { tl.setPointerCapture(e.pointerId); } catch (x) {} const { w } = wAt(e); grPreview(w, true); });
-  tl.addEventListener('pointermove', (e) => { const { w, f } = wAt(e); tip.hidden = false; tip.style.left = (f * 100) + '%'; tip.textContent = fmtTime(w); grPreview(w, GR.down); });
+  const pan = tlPan(tl, () => GR.vL != null, grA, grL, grSetView);
+  tl.addEventListener('pointerdown', (e) => { GR.down = true; pan.down(e); try { tl.setPointerCapture(e.pointerId); } catch (x) {} const { w } = wAt(e); if (GR.vL == null) grPreview(w, true); });
+  tl.addEventListener('pointermove', (e) => {
+    if (pan.move(e)) { tip.hidden = true; grPreviewOff(); return; }
+    const { w, f } = wAt(e); tip.hidden = false; tip.style.left = (f * 100) + '%'; tip.textContent = fmtTime(w); grPreview(w, GR.down);
+  });
   tl.addEventListener('pointerleave', () => { if (!GR.down) { tip.hidden = true; grPreviewOff(); } });
-  const end = (e, cancel) => { if (!GR.down) return; GR.down = false; tip.hidden = true; grPreviewOff(); if (!cancel) grPlay(wAt(e).w); };
+  const end = (e, cancel) => { const panned = pan.up(); if (!GR.down) return; GR.down = false; tip.hidden = true; grPreviewOff(); if (!cancel && !panned) grPlay(wAt(e).w); };
   tl.addEventListener('pointerup', (e) => end(e, false));
   tl.addEventListener('pointercancel', (e) => end(e, true));
   // Clavier (frise ouverte, pas de caméra en grand) : ← → 10 s, Maj 1 min, [ ] événement
@@ -1834,6 +1860,7 @@ function ltSetView(a, L) {
   ltRender();
 }
 function ltRender() {
+  $('#fTl').classList.toggle('zoomed', LT.vL != null);
   const a = ltA(), L = ltL(), pct = (w) => Math.max(-1, Math.min(101, (w - a) / L * 100)), st = tlStep(L);
   let hrs = '';
   for (let w = Math.ceil(a / st) * st; w <= a + L; w += st) {
@@ -1911,7 +1938,7 @@ function ltRate(r) {
 function ltBackToLive() {
   LT.rq = (LT.rq || 0) + 1; LT.pendW = null;   // annule une relecture en attente de la liste
   ltStop(); ltLiveUi(true);
-  if (fullId && !fullPlayer) fullPlayer = mountPlayer($('#fullStage'), fullId, 'video', () => {}, 1080);
+  if (fullId && !fullPlayer) fullMount(fullId);
 }
 function wireLiveTimeline() {
   const tl = $('#fTl'), tip = $('#fTip'), bar = $('#fBar');
@@ -1925,13 +1952,15 @@ function wireLiveTimeline() {
     ltSetView(w - (w - ltA()) / L * nL, nL);
   }, { passive: false });
   const pts = new Map(); let pinch = null;
+  const pan = tlPan(tl, () => LT.vL != null, ltA, ltL, ltSetView);
   tl.addEventListener('pointerdown', (e) => {
     pts.set(e.pointerId, e.clientX); try { tl.setPointerCapture(e.pointerId); } catch (x) {}
-    if (pts.size === 2) { LT.down = false; const [x1, x2] = [...pts.values()], r = tl.getBoundingClientRect(); pinch = { dist: Math.max(20, Math.abs(x1 - x2)), L: ltL(), w: ltA() + ((x1 + x2) / 2 - r.left) / r.width * ltL() }; return; }
-    LT.down = true;
+    if (pts.size === 2) { pan.cancel(); LT.down = false; const [x1, x2] = [...pts.values()], r = tl.getBoundingClientRect(); pinch = { dist: Math.max(20, Math.abs(x1 - x2)), L: ltL(), w: ltA() + ((x1 + x2) / 2 - r.left) / r.width * ltL() }; return; }
+    LT.down = true; pan.down(e);
   });
   const prev = tlPreview(tl, () => LT.cam, () => LT.spans);
   tl.addEventListener('pointermove', (e) => {
+    if (pts.size < 2 && pan.move(e)) { tip.hidden = true; prev.hide(); return; }
     const { w, f } = wAt(e); tip.hidden = false; tip.style.left = (f * 100) + '%'; tip.textContent = fmtTime(w);
     if (!pinch) prev.show(w, f, LT.down);
     if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e.clientX);
@@ -1939,10 +1968,10 @@ function wireLiveTimeline() {
   });
   tl.addEventListener('pointerleave', () => { if (!LT.down) { tip.hidden = true; prev.hide(); } });
   const end = (e, cancel) => {
-    pts.delete(e.pointerId);
+    pts.delete(e.pointerId); const panned = pan.up();
     if (pinch) { if (pts.size < 2) pinch = null; LT.down = false; prev.hide(); return; }
     if (!LT.down) return; LT.down = false; tip.hidden = true; prev.hide();
-    if (!cancel) ltPlay(wAt(e).w);
+    if (!cancel && !panned) ltPlay(wAt(e).w);
   };
   tl.addEventListener('pointerup', (e) => end(e, false));
   tl.addEventListener('pointercancel', (e) => end(e, true));
@@ -2618,7 +2647,9 @@ async function initRec() {
   stopRec('Chargement de la journée…');
   await loadRecDay();
   if (REC.pending != null) { const w = REC.pending; REC.pending = null; playAt(w); }
-  else {
+  else if (REC.reviews.length) {   // on arrive sur le dernier événement de la journée
+    const rv = REC.reviews[REC.reviews.length - 1]; recMsg(''); playAt(Math.max(recA(), rv.start_time - 2));
+  } else {
     const last = REC.spans[REC.spans.length - 1];
     recMsg(last ? 'Clique sur la frise pour lire. Dernier enregistrement : ' + fmtTime(last.e) + '.' : 'Aucun enregistrement ce jour-là pour cette caméra.');
   }
@@ -2737,6 +2768,7 @@ async function loadRecDay() {
   await Promise.all(REC.extra.map(xLoad));
 }
 function renderTimeline(viewOnly) {
+  $('#recTl').classList.toggle('zoomed', REC.vL != null);
   const a = vA(), L = vL(), pct = (w) => Math.max(-1, Math.min(101, (w - a) / L * 100));
   const st = tlStep(L), A = recA();
   let hrs = '';
@@ -2747,7 +2779,6 @@ function renderTimeline(viewOnly) {
   }
   $('#recHours').innerHTML = hrs;
   const zoomed = REC.vL != null;
-  $('#recZoomLbl').textContent = zoomed ? fmtTime(a) + ' → ' + fmtTime(a + L) + ' (' + fmtDur(L) + ')' : 'Molette ou pincement sur la frise pour zoomer';
   document.querySelectorAll('#recZoom button').forEach((b) => {
     b.disabled = (b.dataset.z === 'in' && L <= TL_MIN + 1) || (b.dataset.z !== 'in' && !zoomed);
   });
@@ -2915,7 +2946,8 @@ function wireRecordings() {
   const wAt = (e) => { const r = tl.getBoundingClientRect(); const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); return { w: vA() + f * vL(), f }; };
   let down = false;
   const prev = tlPreview(tl, () => REC.cam, () => REC.spans);
-  tl.addEventListener('pointermove', (e) => { const { w, f } = wAt(e); tip.hidden = false; tip.style.left = (f * 100) + '%'; tip.textContent = fmtTime(w); if (!pinch) prev.show(w, f, down); if (down) updateHead(w); });
+  const pan = tlPan(tl, () => REC.vL != null, vA, vL, setView);
+  tl.addEventListener('pointermove', (e) => { if (pts.size < 2 && pan.move(e)) { tip.hidden = true; prev.hide(); return; } const { w, f } = wAt(e); tip.hidden = false; tip.style.left = (f * 100) + '%'; tip.textContent = fmtTime(w); if (!pinch) prev.show(w, f, down); if (down) updateHead(w); });
   tl.addEventListener('pointerleave', () => { if (!down) { tip.hidden = true; prev.hide(); } });
   tl.addEventListener('pointerup', () => prev.hide());
   tl.addEventListener('pointercancel', () => prev.hide());
@@ -2956,11 +2988,11 @@ function wireRecordings() {
     pts.set(e.pointerId, { x: e.clientX });
     try { tl.setPointerCapture(e.pointerId); } catch (x) {}
     if (pts.size === 2) {
-      down = false; REC.tlDown = false; tip.hidden = true;
+      pan.cancel(); down = false; REC.tlDown = false; tip.hidden = true;
       const ps = pinchState(); pinch = { dist: ps.dist, L: vL(), w: vA() + ps.f * vL() };
       return;
     }
-    down = true; REC.tlDown = true; updateHead(wAt(e).w, true);
+    down = true; REC.tlDown = true; pan.down(e); if (REC.vL == null) updateHead(wAt(e).w, true);
   });
   tl.addEventListener('pointermove', (e) => {
     if (!pts.has(e.pointerId)) return;
@@ -2971,10 +3003,10 @@ function wireRecordings() {
     }
   });
   const endPt = (e, cancel) => {
-    pts.delete(e.pointerId);
+    pts.delete(e.pointerId); const panned = pan.up();
     if (pinch) { if (pts.size < 2) pinch = null; down = false; REC.tlDown = false; return; }
     if (!down) return; down = false; REC.tlDown = false; tip.hidden = true;
-    if (!cancel) seekWall(wAt(e).w);
+    if (!cancel && !panned) seekWall(wAt(e).w);
   };
   tl.addEventListener('pointerup', (e) => endPt(e, false));
   tl.addEventListener('pointercancel', (e) => endPt(e, true));
@@ -3976,6 +4008,13 @@ async function boot() {
   cams.forEach((id) => { tiles[id] = makeTile(id); grid.appendChild(tiles[id].el); });
   $('#navBtn').onclick = () => { S.nav = !S.nav; save(); layout(); };
   $('#navOpen').onclick = () => { S.nav = true; save(); layout(); };
+  $('#fMode').onclick = () => {
+    if (!fullId) return;
+    const id = fullId, m = Object.assign({}, S.fmode);
+    if (fullMode(id) === 'video') m[id] = 'image'; else delete m[id];
+    S.fmode = m; save();
+    if (LT.video) ltBackToLive(); else fullMount(id);   // relecture en cours : retour au direct dans le nouveau mode
+  };
   $('#barsOff').onclick = () => { S.bars = false; save(); layout(); };
   $('#barsOn').onclick = () => { S.bars = true; save(); layout(); };
   $('#editBtn').onclick = () => setEditing(!editing);
