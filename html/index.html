@@ -551,6 +551,16 @@ a[data-route][hidden]{display:none!important}
 .tmenu button:hover,.tmenu button:focus-visible{background:rgba(255,255,255,.08);outline:none}
 .tmenu button .v{margin-left:auto;font-size:12px;color:#8A949E}
 .tmenu button[aria-checked=true] .v{color:var(--accent)}
+
+.panel[hidden]{display:none!important}
+@media (min-width: 769px){
+  header.chrome .hideui{margin-left:auto}
+  .app.r-live header.chrome .hideui{margin-left:0}
+  header.chrome .htools{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-width:0;margin:0}
+  header.chrome .htools select{min-height:38px;max-width:200px}
+  header.chrome .htools .daynav input{min-height:38px}
+  header.chrome .htools .btn{min-height:38px}
+}
 </style>
 </head>
 <body>
@@ -4013,8 +4023,16 @@ window.addEventListener('scroll', closeTileMenu, { passive: true });
 const SHELL = { feedT: null, items: [], pick: null, on: null, grAt: 0 };
 function setChrome(show) { S.bars = show; save(); app.classList.toggle('bars-off', !show); }
 function visibleDock() { return [$('#gBar'), $('#recCtl')].find((d) => d && !d.hidden && d.getClientRects().length); }
+// Les réglages de la page Enregistrements (caméra, synchronisation, jour) montent dans le bandeau sur ordinateur
+let REC_TB = null, REC_TB_HOME = null;
+function placeRecTools(inHeader) {
+  if (!REC_TB) { REC_TB = $('#v-recordings > .toolbar'); if (!REC_TB) return; REC_TB_HOME = document.createComment('outils'); REC_TB.before(REC_TB_HOME); }
+  if (inHeader && REC_TB.parentElement !== $('header')) { $('#barsOff').before(REC_TB); REC_TB.classList.add('htools'); }
+  if (!inHeader && REC_TB.parentElement === $('header')) { REC_TB_HOME.after(REC_TB); REC_TB.classList.remove('htools'); }
+}
 function shellUpdate() {
   const desk = !MQ.matches, live = route === 'live', rec = route === 'recordings';
+  placeRecTools(rec && desk);
   const dock = !KIOSK.on && !editing && ((live && can('recordings')) || (rec && can('recordings')));
   app.classList.toggle('has-feed', desk && !KIOSK.on && !editing && ((live && can('events')) || rec));
   app.classList.toggle('has-dock', dock);
