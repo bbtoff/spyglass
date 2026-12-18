@@ -30,6 +30,9 @@ Rien à installer dans Frigate, rien à modifier dans sa configuration.
 
 ## Ce qu'on peut faire
 
+- **Interface en cadre** : bandeau en haut, navigation à gauche, derniers événements à droite, frise de relecture en bas, en panneaux de verre dépoli ; un bouton (ou la touche H) les fait glisser hors de l'écran pour ne garder que les caméras
+- **Gestes** : double-clic / double-tap sur une tuile pour l'ouvrir en grand (et dans la vue en grand pour revenir), appui long ou clic droit pour ses réglages (vidéo ou images, qualité, incrustation, barre)
+
 ### Une grille qu'on dispose soi-même
 
 - **Placement libre** : on attrape une tuile et on la pose où l'on veut, on la redimensionne par n'importe quel bord ;
@@ -72,7 +75,7 @@ lecture de 1× à 16×, création d'exports.
 - **Mise en avant automatique** : quand une caméra repère une personne ou un véhicule, elle passe en grand
   quelques secondes, puis la grille revient.
 - **Frise dans le direct** : une caméra en grand affiche en bas les 24 dernières heures ; un clic pour revoir
-- **Qualité par caméra** : pleine définition par défaut ; le bouton *HD* d'une tuile passe cette caméra en qualité réduite (flux `camera_sub` de go2rtc en vidéo, image de la détection en mode Images), au choix sur chaque appareil
+- **Qualité par caméra** : pleine définition par défaut ; le réglage *Qualité* d'une tuile (menu ⋯) passe cette caméra en qualité réduite (flux `camera_sub` de go2rtc en vidéo, image de la détection en mode Images), au choix sur chaque appareil
 - **Revoir sous la grille** : le bouton *Revoir* ouvre une frise sous la grille ; au survol chaque caméra affichée montre son image à cet instant, un clic les fait toutes rejouer ensemble (sauts ±10 s / ±1 min, événement précédent/suivant, vitesse 1–16×, ← → [ ] au clavier)
   un moment, « Direct » pour revenir au temps réel, « Exporter ces 2 minutes » pour garder le passage.
 - **Notifications sur le téléphone** avec la photo, réglables par caméra, par horaire, ou seulement quand la maison

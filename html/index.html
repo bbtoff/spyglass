@@ -14,6 +14,7 @@
 <title>Spyglass for Frigate</title>
 <script src="config.js"></script>
 <script src="hls.min.js"></script>
+<script src="gestures.js"></script>
 <style>
 :root{--bg:#0E1114;--panel:#151A1F;--line:#1F252B;--line2:#2E363E;--text:#E6EAEE;--muted:#9AA4AE;--accent:#F5A524}
 *{box-sizing:border-box}
@@ -24,8 +25,6 @@ nav:not(.tabbar){width:220px;flex:none;border-right:1px solid var(--line);paddin
 .app.nonav nav:not(.tabbar),.app.kiosk nav:not(.tabbar){display:none}
 .app.kiosk header,.app.kiosk #editBar,.app.kiosk .tabbar{display:none!important}
 .app.kiosk main{padding-top:10px}
-#homeBtn{background:none;border:0;color:inherit;font:inherit;padding:0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
-#homeBtn.away{color:var(--accent)}
 .code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:#0E1114;border:1px solid var(--line);border-radius:8px;padding:10px 12px;white-space:pre;overflow:auto;margin:0;color:#C9D1D9}
 .brand{display:flex;gap:10px;align-items:center;padding:0 8px;min-height:44px;font-weight:700;font-size:17px}
 .bname small{display:block;font-size:11px;font-weight:500;color:var(--muted);letter-spacing:.02em}
@@ -127,8 +126,6 @@ main{position:relative}
 .app.r-live main{padding-top:10px}
 .app.r-live.hdr-idle header{display:none}
 /* Barres toujours visibles ; « Masquer les barres » les cache toutes (bandeau du direct, barres des tuiles, haut de la vue en grand) */
-.app.bars-off.r-live header,.app.bars-off .tile .bar,.app.bars-off .full .top{display:none}
-#barsOn{position:fixed;top:10px;right:12px;z-index:60;opacity:.45;display:none}
 #barsOn:hover,#barsOn:focus-visible{opacity:1}
 .app.bars-off #barsOn{display:inline-flex}
 .app.kiosk #barsOn{display:none!important}
@@ -141,7 +138,8 @@ main{position:relative}
 .bar{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:6px 8px;background:rgba(14,17,20,.72);font-size:13px;font-weight:600;z-index:2;min-width:0}
 .dot{width:8px;height:8px;border-radius:50%;background:#5A646E;flex:none}
 .tile.live .dot{background:#FF5A5A}
-.name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:3em;flex:0 1 auto}
+.bar .tag{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .tag{font-size:11px;font-weight:700;color:#0E1114;background:var(--accent);padding:1px 6px;border-radius:4px;white-space:nowrap}
 .tag:empty{display:none}
 .dims{margin-left:auto;font-size:11px;color:var(--muted);display:none}
@@ -430,24 +428,146 @@ a[data-route][hidden]{display:none!important}
   .formrow input,.formrow select,.acct select,.acct-foot input{font-size:16px}
   header .logout + .logout{margin-left:0}
 }
+
+/* ================= Cadre : l'interface fait le tour de l'écran (haut, gauche, droite, bas) =================
+   Panneaux de verre dépoli fixes ; le contenu défile dessous, avec des marges qui suivent les panneaux.
+   « Cacher l'interface » les fait glisser hors de l'écran. */
+.chrome{background:rgba(20,24,29,.72);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);border:1px solid rgba(255,255,255,.08);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.chrome,main{transition:transform .5s cubic-bezier(.22,1,.36,1),opacity .4s ease,padding .5s cubic-bezier(.22,1,.36,1)}
+@media (prefers-reduced-motion: reduce){.chrome,main{transition:none}}
+.btn{border-radius:12px;border-color:rgba(255,255,255,.08);background:rgba(255,255,255,.06)}
+.btn:hover{background:rgba(255,255,255,.12)}
+.seg{border-radius:14px;background:rgba(255,255,255,.05);border-color:transparent}
+.seg button{border-radius:10px}
+.seg button[aria-pressed=true]{background:rgba(255,255,255,.16);color:#fff}
+#views button[aria-pressed=true]{background:var(--accent);color:#16120A}
+.hbrand{display:none;align-items:center;gap:10px;color:inherit;text-decoration:none;flex:none;padding-right:6px}
+.hbrand .bname{font-weight:700;font-size:15px;line-height:1.1}
+.hbrand .bname small{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:#8A949E}
+.hideui{background:rgba(245,165,36,.14)!important;color:var(--accent)!important;border-color:transparent!important;flex:none}
+.hchip{flex:none}
+.hchip button{min-height:36px;padding:0 12px 0 26px;border-radius:12px;border:0;background:rgba(63,207,127,.12);color:#7EE2A8;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;position:relative;text-decoration:none}
+.hchip button::before{content:"";position:absolute;left:11px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:#3FCF7F}
+.hchip button.away{background:rgba(245,165,36,.14);color:var(--accent)}
+.hchip button.away::before{background:var(--accent)}
+.feed{display:none}
+.rs{display:none}
+@media (min-width: 769px){ nav.rail .rl{display:none} nav.rail .rs{display:inline} }
+@media (min-width: 769px) and (max-height: 760px){
+  .app nav.rail a{font-size:0!important;padding:10px 0!important;gap:0!important}
+  nav.rail a .rs{display:none}
+  nav.rail .whoami #whoName{display:none}
+}
+#barsOn{display:none!important}
+.app.bars-off:not(.kiosk) #barsOn{display:inline-flex!important;position:fixed;top:auto;left:auto;height:auto;width:auto;bottom:calc(14px + env(safe-area-inset-bottom));right:14px;z-index:60;opacity:.85;background:rgba(20,24,29,.72);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.1)}
+#gBtn,#navBtn,#navOpen{display:none!important}
+.app.r-live.hdr-idle header{display:flex}
+
+@media (min-width: 769px){
+  .app{--g:12px;--T:84px;--L:100px;--R:12px;--B:12px;display:block}
+  .app.has-feed{--R:324px}
+  .app.has-dock{--B:calc(24px + var(--dockH, 120px))}
+  .app.bars-off,.app.kiosk{--T:8px;--L:8px;--R:8px;--B:8px}
+  main{padding:var(--T) var(--R) var(--B) var(--L)!important;min-height:100vh}
+  header.chrome{position:fixed;left:12px;right:12px;top:12px;height:60px;z-index:30;border-radius:20px;padding:0 10px 0 16px;flex-wrap:nowrap;gap:12px;overflow:hidden}
+  header.chrome .hbrand{display:flex}
+  header.chrome .right{flex-wrap:nowrap;gap:8px;min-width:0}
+  header.chrome h1{font-size:16px;font-weight:600;white-space:nowrap}
+  .app.r-live header.chrome h1{display:none}
+  header.chrome .count{display:none}
+  header.chrome #views{flex-wrap:nowrap;overflow-x:auto;min-width:0;scrollbar-width:none}
+  header.chrome .btn{min-height:38px}
+  header.chrome .seg button{min-height:32px}
+  nav.rail{position:fixed;left:12px;top:84px;bottom:var(--B);width:76px;z-index:30;border-radius:20px;padding:10px 0;gap:6px;display:flex!important;flex-direction:column;align-items:center;border-right:1px solid rgba(255,255,255,.08)}
+  .app.has-dock nav.rail{bottom:calc(24px + var(--dockH, 120px))}
+  nav.rail .brand,nav.rail .status{display:none}
+  nav.rail .links{gap:4px;align-items:center}
+  nav.rail a{width:64px;padding:8px 0!important;border-radius:14px!important;flex-direction:column;gap:4px!important;font-size:10.5px!important;font-weight:500!important;color:#AEB7C1!important;text-align:center;position:relative}
+  nav.rail a svg{width:22px;height:22px}
+  nav.rail a.on{background:var(--accent)!important;color:#16120A!important;font-weight:600!important}
+  nav.rail a:not(.on):hover{background:rgba(255,255,255,.08)!important;color:#fff!important}
+  nav.rail a .nbadge,nav.rail a .badge{position:absolute;top:4px;right:8px}
+  nav.rail .whoami{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;text-align:center;color:#8A949E;padding:0 4px}
+  nav.rail .whoami a{width:auto;padding:4px 6px!important;font-size:10px!important}
+  .app.has-feed .feed{display:flex;position:fixed;right:12px;top:84px;bottom:var(--B);width:300px;z-index:30;border-radius:20px;padding:14px;flex-direction:column;gap:10px}
+  .dock{position:fixed!important;left:12px;right:12px;bottom:12px;z-index:30;border-radius:20px;padding:12px 16px!important;margin:0!important;display:flex;flex-direction:column;gap:10px;top:auto!important}
+  .gbar.dock{max-height:none}
+  .dock .recbar{margin:0}
+  .app.bars-off header.chrome,.app.kiosk header.chrome{transform:translateY(-140%);opacity:0;pointer-events:none}
+  .app.bars-off nav.rail,.app.kiosk nav.rail{transform:translateX(-140%);opacity:0;pointer-events:none}
+  .app.bars-off .feed,.app.kiosk .feed{transform:translateX(120%);opacity:0;pointer-events:none}
+  .app.bars-off .dock,.app.kiosk .dock{transform:translateY(140%);opacity:0;pointer-events:none}
+  .app.editing .dock{display:none!important}
+  .app.has-feed #recEvents{display:none}
+  .app.editing #editBar{left:calc(var(--L) + (100% - var(--L) - var(--R)) / 2);max-width:calc(100% - var(--L) - var(--R) - 24px);flex-wrap:wrap}
+  nav.rail .whoami #whoName{max-width:68px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dock{background:rgba(20,24,29,.9)}
+  nav.rail .whoami .logoutl{display:flex;align-items:center;justify-content:center;width:44px;height:40px;border-radius:12px}
+}
+.feed .fhead{display:flex;justify-content:space-between;align-items:baseline;font-size:15px}
+.feed .fhead .muted{font-size:12px}
+.feed .flist{display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0;margin:0 -6px;padding:0 6px}
+.fitem{display:flex;gap:10px;align-items:center;padding:7px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid transparent;color:inherit;text-align:left;cursor:pointer;width:100%;font:inherit}
+.fitem:hover{background:rgba(255,255,255,.08)}
+.fitem.on{border-color:var(--accent)}
+.fitem img,.fitem .ph{width:76px;height:46px;border-radius:10px;object-fit:cover;background:#1A2026;flex:none}
+.fitem .tx{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.fitem b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fitem span{font-size:12px;color:#8A949E}
+.fitem i{width:8px;height:8px;border-radius:50%;flex:none;background:#4C9AFF}
+.fitem i.al{background:var(--accent)}
+.feed .empty{color:#8A949E;font-size:13px;padding:8px}
+
+@media (max-width: 768px){
+  .app{--mT:calc(16px + var(--hdrH, 60px) + env(safe-area-inset-top));--mB:calc(96px + env(safe-area-inset-bottom))}
+  .app.has-dock{--mB:calc(100px + env(safe-area-inset-bottom) + var(--dockH, 120px))}
+  .app.bars-off,.app.kiosk{--mT:calc(8px + env(safe-area-inset-top));--mB:calc(8px + env(safe-area-inset-bottom))}
+  main{padding-top:var(--mT)!important;padding-bottom:var(--mB)!important}
+  .app header.chrome{background:rgba(20,24,29,.78)!important;border:1px solid rgba(255,255,255,.08)!important;backdrop-filter:blur(22px)!important;-webkit-backdrop-filter:blur(22px)!important}
+  .app header.chrome h1{font-size:16px;white-space:nowrap}
+  header.chrome > *,header.chrome .right > *{flex:none!important}
+  header.chrome .right{flex:none!important;margin-left:0}
+  header.chrome .seg{flex-wrap:nowrap}
+  .dock .prate,.dock .pzoom,.dock .phint{display:none!important}
+  .dock .timeline{height:56px}
+  header.chrome{position:fixed!important;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:30;border-radius:18px;padding:8px 8px 8px 12px!important;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;min-height:56px}
+  header.chrome .right{width:auto!important;flex-wrap:nowrap}
+  header.chrome #views{order:0;width:auto;flex:none}
+  header.chrome .hideui{position:sticky;right:0;z-index:1;background:#2A2518!important;box-shadow:-10px 0 12px rgba(20,24,29,.9)}
+  .tabbar.chrome{left:8px!important;right:8px!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;border-radius:18px;border-top:1px solid rgba(255,255,255,.08)!important;padding:4px!important;background:rgba(20,24,29,.78)!important}
+  .dock{position:fixed!important;left:8px;right:8px;bottom:calc(78px + env(safe-area-inset-bottom))!important;z-index:30;border-radius:18px;padding:8px!important;margin:0!important;top:auto!important;display:flex;flex-direction:column;gap:6px}
+  .app.bars-off header.chrome,.app.kiosk header.chrome{transform:translateY(-150%);opacity:0;pointer-events:none}
+  .app.bars-off .tabbar.chrome,.app.bars-off .dock,.app.kiosk .tabbar.chrome,.app.kiosk .dock{transform:translateY(160%);opacity:0;pointer-events:none}
+  .app.editing .dock{display:none!important}
+}
+
+/* barre de tuile allégée : nom, son, plein écran, ⋯ ; le reste dans le menu */
+.tile .acts .modeb,.tile .acts .hdb,.tile .acts .pipb,.tile .acts .barb{display:none!important}
+.tmenu{position:fixed;z-index:70;min-width:220px;padding:6px;border-radius:16px;background:rgba(24,28,34,.92);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);border:1px solid rgba(255,255,255,.1);box-shadow:0 16px 48px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:2px;animation:tmIn .16s ease-out}
+@keyframes tmIn{from{opacity:0;transform:scale(.96)}}
+@media (prefers-reduced-motion: reduce){.tmenu{animation:none}}
+.tmenu .th{padding:8px 10px 6px;font-size:12px;color:#8A949E;font-weight:600}
+.tmenu button{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border:0;border-radius:11px;background:transparent;color:#E6EAEE;font:500 14px Inter,system-ui,sans-serif;cursor:pointer;text-align:left}
+.tmenu button:hover,.tmenu button:focus-visible{background:rgba(255,255,255,.08);outline:none}
+.tmenu button .v{margin-left:auto;font-size:12px;color:#8A949E}
+.tmenu button[aria-checked=true] .v{color:var(--accent)}
 </style>
 </head>
 <body>
 <div class="app" id="app">
-  <nav aria-label="Navigation principale">
+  <nav class="rail chrome" aria-label="Navigation principale">
     <div class="brand"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F5A524" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg><span class="bname">Spyglass<small> for Frigate</small></span><button class="btn icon desktoponly" id="navBtn" aria-label="Masquer le menu" aria-expanded="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button></div>
     <div class="links">
       <a href="#live" data-route="live"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Direct</a>
       <a href="#events" data-route="events"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>Événements<span class="badge" id="evBadge" hidden></span></a>
-      <a href="#recordings" data-route="recordings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>Enregistrements</a>
+      <a href="#recordings" data-route="recordings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg><span class="rl">Enregistrements</span><span class="rs">Enreg.</span></a>
       <a href="#explore" data-route="explore"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Explorer</a>
       <a href="#exports" data-route="exports"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>Exports</a>
       <a href="#system" data-route="system"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Système</a>
       <a href="#accounts" data-route="accounts"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Comptes</a>
     </div>
-    <div class="whoami" id="whoami" hidden><span id="whoName"></span><a href="/auth/logout">Se déconnecter</a></div>
+    <div class="whoami" id="whoami" hidden><span id="whoName"></span><a href="/auth/logout" class="logoutl" title="Se déconnecter" aria-label="Se déconnecter"><svg class="rs" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span class="rl">Se déconnecter</span></a></div>
     <div class="status" aria-live="polite">
-      <div id="stHome" hidden><span>Maison</span><button id="homeBtn" class="mono" type="button">…</button></div>
       <div><span>Spyglass</span><span id="stVigie" class="mono">…</span></div>
       <div><span>Frigate</span><span id="stVer" class="mono">…</span></div>
       <div><span>Détecteur</span><span id="stDet" class="mono">…</span></div>
@@ -455,7 +575,7 @@ a[data-route][hidden]{display:none!important}
       <div><span>En cours</span><span id="stEv" class="mono">…</span></div>
     </div>
   </nav>
-  <nav class="tabbar" aria-label="Navigation">
+  <nav class="tabbar chrome" aria-label="Navigation">
     <a href="#live" data-route="live"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Direct</span></a>
     <a href="#events" data-route="events"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg><span>Événements</span><i class="tbadge" id="evBadge2" hidden></i></a>
     <a href="#recordings" data-route="recordings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg><span>Enreg.</span></a>
@@ -464,10 +584,15 @@ a[data-route][hidden]{display:none!important}
     <a href="#system" data-route="system"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Système</span></a>
   </nav>
 
-  <button class="btn" id="barsOn" title="Afficher les barres"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Barres</span></button>
+  <button class="btn" id="barsOn" title="Afficher l'interface (touche H)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><span>Interface</span></button>
+  <aside class="feed chrome" id="feed" aria-label="Derniers événements">
+    <div class="fhead"><b id="feedTitle">Événements</b><span class="muted" id="feedCount"></span></div>
+    <div class="flist" id="feedList"></div>
+  </aside>
   <button id="navOpen" aria-label="Afficher le menu" title="Afficher le menu"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
   <main>
-    <header>
+    <header class="chrome">
+      <a class="hbrand" href="#live" aria-label="Spyglass — Direct"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F5A524" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg><span class="bname">Spyglass<small>for Frigate</small></span></a>
       <h1 id="pageTitle">Direct</h1>
       <span class="count liveonly" id="count"></span>
       <a class="btn mobileonly logout" href="#accounts" aria-label="Comptes" title="Comptes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></a>
@@ -490,10 +615,11 @@ a[data-route][hidden]{display:none!important}
         <div class="seg editonly" role="group" aria-label="Finesse de la grille" id="cols"><span class="lbl">Grille</span></div>
         <button class="btn editonly" id="resetBtn">Réinitialiser</button>
         <button class="btn" id="gBtn" aria-pressed="false" title="Revoir les dernières 24 h sur toutes les caméras affichées"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>Revoir</span></button>
-        <button class="btn icon desktoponly" id="barsOff" aria-label="Masquer les barres" title="Masquer les barres (bandeau, barres des tuiles) — un bouton dans le coin les fait revenir"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-2.6 3.8M6.2 6.2C3.9 7.6 2.5 9.8 2 12c1 2.5 5 7 10 7a9.9 9.9 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>
         <button class="btn icon desktoponly" id="fsBtn" aria-label="Plein écran" hidden aria-pressed="false" title="Plein écran sans les onglets ni la barre du navigateur (touche F)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
         <button class="btn desktoponly" id="editBtn" aria-pressed="false" title="Modifier la disposition des caméras"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>Disposition</span></button>
       </div>
+      <span id="stHome" class="hchip" hidden><button id="homeBtn" class="mono" type="button" title="Mode présent / absent (cliquer pour changer)">…</button></span>
+      <button class="btn icon hideui" id="barsOff" aria-label="Cacher l'interface" title="Cacher l'interface (touche H) — le bouton « Interface » la fait revenir"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path d="M9 9 4 4M15 9l5-5M9 15l-5 5M15 15l5 5"/></svg></button>
     </header>
 
     <div class="view" id="v-live">
@@ -505,7 +631,7 @@ a[data-route][hidden]{display:none!important}
     </div>
 
     <section id="grid" aria-label="Grille de caméras"></section>
-    <div class="gbar pctl" id="gBar" hidden>
+    <div class="gbar pctl dock chrome" id="gBar" hidden>
       <div class="fbrow">
         <button class="btn" id="gLive" aria-pressed="true"><span class="dot" style="background:#FF5A5A"></span>Direct</button>
         <span class="mono pclock" id="gClock">En direct</span>
@@ -566,7 +692,8 @@ a[data-route][hidden]{display:none!important}
         <div class="recgrid" id="recGrid">
           <div class="recvideo"><video id="recVideo" controls playsinline muted></video><span class="xname" id="recMainName" hidden></span><div class="msg" id="recMsg">Choisis un moment sur la frise.</div></div>
         </div>
-        <div class="recbar pctl">
+        <div class="dock chrome pctl" id="recCtl">
+        <div class="recbar">
           <div class="fbrow">
             <span class="mono pclock" id="recClock">--:--:--</span>
             <div class="jumps" role="group" aria-label="Se déplacer dans l'enregistrement">
@@ -589,6 +716,7 @@ a[data-route][hidden]{display:none!important}
             <div class="tl-head" id="recHead" hidden></div>
           </div>
           <div class="tl-tip mono" id="recTip" hidden></div>
+        </div>
         </div>
         <div class="toolbar">
           <span class="legend"><i style="background:#3A6EA5"></i>Enregistré <i style="background:var(--accent)"></i>Alerte <i style="background:#4C9AFF"></i>Détection</span>
@@ -811,7 +939,7 @@ a[data-route][hidden]{display:none!important}
 
 <div class="full" id="full" role="dialog" aria-modal="true" aria-label="Caméra en plein écran">
   <div class="stage" id="fullStage"></div>
-  <div class="top"><span class="dot" id="fullDot" style="background:#FF5A5A"></span><strong id="fullName"></strong><span class="tag" id="fullTag"></span><span class="tag" id="fullAuto" hidden>Mise en avant auto</span><span class="sp"></span><button class="btn" id="fMode" title="Vidéo ou images pour cette caméra en grand">VID</button><button class="btn" id="fSnd" hidden aria-pressed="false">Son</button><button class="btn" id="fTalk" hidden aria-pressed="false" title="Parler dans le haut-parleur de la caméra">Parler</button><button class="btn" id="fullClose">Fermer (Échap)</button></div>
+  <div class="top"><span class="dot" id="fullDot" style="background:#FF5A5A"></span><strong id="fullName"></strong><span class="tag" id="fullTag"></span><span class="tag" id="fullAuto" hidden>Mise en avant auto</span><span class="sp"></span><button class="btn" id="fMode" title="Vidéo ou images pour cette caméra en grand">VID</button><button class="btn" id="fSnd" hidden aria-pressed="false">Son</button><button class="btn" id="fTalk" hidden aria-pressed="false" title="Parler dans le haut-parleur de la caméra">Parler</button><button class="btn" id="fullClose" title="Fermer (Échap, ou double-clic sur l'image)">Fermer</button></div>
   <div class="ptz" id="fPtz" hidden role="group" aria-label="Orienter la caméra">
     <span></span><button data-ptz="move_up" aria-label="Haut">▲</button><span></span>
     <button data-ptz="move_left" aria-label="Gauche">◀</button><span></span><button data-ptz="move_right" aria-label="Droite">▶</button>
@@ -1273,6 +1401,7 @@ function makeTile(id) {
         '<button class="act sndb" hidden aria-pressed="false" aria-label="Son de ' + names[id] + '" title="Activer le son">' + svg('<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/>') + '</button>' +
         '<button class="act fsb" aria-label="Plein écran ' + names[id] + '" title="Plein écran">' + svg('<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>') + '</button>' +
         '<button class="act barb" aria-label="Masquer la barre de ' + names[id] + '" title="Masquer cette barre (un petit bouton dans le coin la fait revenir)">' + svg('<path d="m18 15-6-6-6 6"/>') + '</button>' +
+        '<button class="act moreb" aria-haspopup="menu" aria-label="Réglages de ' + names[id] + '" title="Réglages de la caméra (ou appui long sur la tuile)">' + svg('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>') + '</button>' +
       '</span>' +
       '<span class="dims mono"></span>' +
       '<button class="mini hide" aria-label="Masquer ' + names[id] + '">' + svg('<path d="M17.9 17.9A10 10 0 0 1 12 20c-7 0-10-8-10-8a18 18 0 0 1 4.1-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 10 8 10 8a18 18 0 0 1-2.2 3.2M1 1l22 22"/>') + '</button>' +
@@ -1295,6 +1424,7 @@ function makeTile(id) {
   zl.onclick = (e) => { e.stopPropagation(); t.zoom.reset(); };
   el.querySelector('.fsb').onclick = (e) => { e.stopPropagation(); openFull(id); };
   el.querySelector('.sndb').onclick = (e) => { e.stopPropagation(); setSound(SOUND === id ? null : id); };
+  el.querySelector('.moreb').onclick = (e) => { e.stopPropagation(); tileMenu(id, e.currentTarget); };
   // Vidéo / Images pour cette caméra seulement
   el.querySelector('.modeb').onclick = (e) => {
     e.stopPropagation();
@@ -1320,8 +1450,12 @@ function makeTile(id) {
     if (e.target.closest('button,input,select')) return;
     startMove(id, e);
   });
-  el.addEventListener('dblclick', () => { if (!editing) openFull(id); });
-  el.addEventListener('click', (e) => { if (isMobile() && !editing && !e.target.closest('button,.bar,.pipzone')) openFull(id); });
+  // Gestes : double-clic / double-tap = en grand ; appui long ou clic droit = réglages ; tap sur téléphone = en grand
+  Gestures.on(el, {
+    tap: () => { if (isMobile() && !editing) openFull(id); },
+    doubletap: () => { if (!editing) openFull(id); },
+    press: (e) => { if (!editing) tileMenu(id, null, [e.clientX, e.clientY]); }
+  }, { ignore: 'button, a, input, select, .bar, .pipzone, .rz, .barshow' });
   t.wake = autoHide(el);
   return t;
 }
@@ -1529,7 +1663,7 @@ function setEditing(on) {
   if (on) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); headerHide(); } else headerShow();
   const b = $('#editBtn'); b.setAttribute('aria-pressed', String(on)); b.classList.toggle('primary', on);
   b.querySelector('span').textContent = on ? 'Terminer' : 'Disposition';
-  layout();
+  layout(); shellUpdate();
 }
 
 // ---------- fullscreen ----------
@@ -1542,11 +1676,10 @@ function openFull(id) {
     $('#fullTag').after(zl);
     fullZoom = zoomable(f, $('#fullStage'), (z) => { zl.hidden = z.s <= 1.001; zl.textContent = z.s.toFixed(1) + '×'; });
     zl.onclick = () => fullZoom.reset();
-    f.addEventListener('dblclick', (e) => {
-      if (e.target.closest('.top, .fbar, .ptz')) return;
+    Gestures.on(f, { doubletap: () => {
       const z = $('#fullStage')._z;
       if (z && z.s > 1.001) fullZoom.reset(); else closeFull();   // image zoomée : retour à 1× ; sinon retour à la grille
-    });
+    } }, { ignore: '.top, .fbar, .ptz, button, a, input, select' });
   }
   fullZoom.reset();
   if (!f._wake) f._wake = autoHide(f); f._wake();
@@ -2764,7 +2897,7 @@ async function loadRecDay() {
   REC.reviews = (revs || []).slice().sort((x, y) => x.start_time - y.start_time);
   renderTimeline();
   REC.extra = REC.extra.filter((x) => x.cam !== REC.cam || (xRemove(x), false));
-  renderRecAdd();
+  renderRecAdd(); feedRec();
   await Promise.all(REC.extra.map(xLoad));
 }
 function renderTimeline(viewOnly) {
@@ -3846,6 +3979,101 @@ function wireAccounts() {
   };
 }
 
+// ---------- menu d'une tuile (bouton ⋯ ou appui long) ----------
+let TMENU = null;
+function closeTileMenu() { if (TMENU) { TMENU.remove(); TMENU = null; } }
+function tileMenu(id, anchor, at) {
+  closeTileMenu();
+  const t = tiles[id]; if (!t) return;
+  const q = (c) => t.el.querySelector(c), items = [];
+  const mode = camMode(id);
+  items.push(['Affichage', mode === 'video' ? 'Vidéo' : 'Images', mode === 'video', () => q('.modeb').click()]);
+  if (!q('.hdb').hidden) items.push(['Qualité', q('.hdb').getAttribute('aria-pressed') === 'true' ? 'HD' : 'légère', q('.hdb').getAttribute('aria-pressed') === 'true', () => q('.hdb').click()]);
+  if (q('.pipb')) items.push(['Incrustation (PiP)', t.el.classList.contains('pipsrc') ? 'oui' : 'non', t.el.classList.contains('pipsrc'), () => q('.pipb').click()]);
+  items.push(['Barre de la tuile', 'visible', true, () => q('.barb').click()]);
+  items.push(['Plein écran', '', false, () => openFull(id)]);
+  const m = document.createElement('div'); m.className = 'tmenu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Réglages de ' + names[id]);
+  m.innerHTML = '<div class="th">' + esc(names[id]) + '</div>' + items.map((x, i) =>
+    '<button role="menuitemcheckbox" aria-checked="' + x[2] + '" data-i="' + i + '">' + esc(x[0]) + '<span class="v">' + esc(x[1]) + '</span></button>').join('');
+  document.body.appendChild(m); TMENU = m;
+  m.addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (!b) return; const f = items[Number(b.dataset.i)][3]; closeTileMenu(); f(); });
+  const r = anchor ? anchor.getBoundingClientRect() : { left: at[0], right: at[0], top: at[1], bottom: at[1] };
+  const w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + 'px';
+  m.style.top = Math.max(8, r.bottom + 6 + h > window.innerHeight ? r.top - h - 6 : r.bottom + 6) + 'px';
+  m.querySelector('button').focus();
+}
+document.addEventListener('pointerdown', (e) => { if (TMENU && !TMENU.contains(e.target) && !e.target.closest('.moreb')) closeTileMenu(); }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && TMENU) { closeTileMenu(); } });
+window.addEventListener('scroll', closeTileMenu, { passive: true });
+
+// ---------- cadre : panneaux autour de l'écran ----------
+// En haut le bandeau, à gauche la navigation, à droite les événements (Direct, Enregistrements),
+// en bas la frise de relecture (Direct : toutes les caméras ; Enregistrements : la caméra choisie).
+const SHELL = { feedT: null, items: [], pick: null, on: null, grAt: 0 };
+function setChrome(show) { S.bars = show; save(); app.classList.toggle('bars-off', !show); }
+function visibleDock() { return [$('#gBar'), $('#recCtl')].find((d) => d && !d.hidden && d.getClientRects().length); }
+function shellUpdate() {
+  const desk = !MQ.matches, live = route === 'live', rec = route === 'recordings';
+  const dock = !KIOSK.on && !editing && ((live && can('recordings')) || (rec && can('recordings')));
+  app.classList.toggle('has-feed', desk && !KIOSK.on && !editing && ((live && can('events')) || rec));
+  app.classList.toggle('has-dock', dock);
+  // Direct : la frise de toutes les caméras est toujours là (rechargée toutes les 5 min quand on regarde le direct)
+  if (live && can('recordings') && !KIOSK.on && (!GR.open || (GR.w == null && Date.now() - SHELL.grAt > 300000))) { SHELL.grAt = Date.now(); grOpen(true); }
+  requestAnimationFrame(dockSize);
+  clearInterval(SHELL.feedT); SHELL.feedT = null;
+  if (live && desk && can('events') && !KIOSK.on) { feedLive(); SHELL.feedT = setInterval(feedLive, 15000); }
+  if (rec) feedRec();
+}
+function dockSize() {
+  const d = visibleDock(); if (d) app.style.setProperty('--dockH', d.offsetHeight + 'px');
+  app.style.setProperty('--hdrH', $('header').offsetHeight + 'px');
+}
+function feedItem(r, i, on) {
+  const objs = [...new Set((r.data.objects || []).concat(r.data.audio || []))].map(lbl);
+  return '<button class="fitem' + (on ? ' on' : '') + '" data-i="' + i + '">' +
+    (r.thumb_path ? '<img loading="lazy" alt="" src="' + esc(media(r.thumb_path)) + '">' : '<span class="ph"></span>') +
+    '<span class="tx"><b>' + esc(objs.length ? objs.join(', ') : 'Mouvement') + '</b><span>' + esc(camName(r.camera)) + ' · ' + fmtTime(r.start_time) + '</span></span>' +
+    '<i class="' + (r.severity === 'alert' ? 'al' : '') + '" title="' + (r.severity === 'alert' ? 'Alerte' : 'Détection') + '"></i></button>';
+}
+function feedRender(title, count, items, pick) {
+  SHELL.items = items; SHELL.pick = pick;
+  $('#feedTitle').textContent = title; $('#feedCount').textContent = count;
+  $('#feedList').innerHTML = items.length ? items.map((r, i) => feedItem(r, i, r.id === SHELL.on)).join('') : '<div class="empty">Aucun événement.</div>';
+}
+async function feedLive() {
+  if (route !== 'live' || document.hidden) return;
+  const ids = shownIds(view()); if (!ids.length) { feedRender('Événements', '', [], null); return; }
+  const r = await api('/api/review?cameras=' + encodeURIComponent(ids.join(',')) + '&limit=40').catch(() => null);
+  if (!r || route !== 'live') return;
+  const items = r.filter((x) => ids.includes(x.camera)).sort((a, b) => b.start_time - a.start_time).slice(0, 40);
+  feedRender('Événements', items.length ? 'les ' + items.length + ' derniers' : '', items,
+    (x) => { if (can('recordings')) { if (!GR.open) grOpen(true); grPlay(Math.max(x.start_time - 3, Date.now() / 1000 - 86400)); } });
+}
+function feedRec() {
+  if (route !== 'recordings') return;
+  const items = (REC.reviews || []).filter((r) => r.camera === REC.cam).reverse();
+  const today = REC.day === dayStr(new Date());
+  feedRender(camName(REC.cam) + (today ? ' · aujourd’hui' : ''), items.length + ' événement' + (items.length > 1 ? 's' : ''), items,
+    (x) => playAt(Math.max(recA(), x.start_time - 2)));
+}
+function wireShell() {
+  document.querySelectorAll('nav.rail a[data-route]').forEach((a) => { a.title = ROUTES[a.dataset.route] || ''; });
+  $('#feedList').addEventListener('click', (e) => {
+    const b = e.target.closest('.fitem'); if (!b) return;
+    const x = SHELL.items[Number(b.dataset.i)]; if (!x || !SHELL.pick) return;
+    SHELL.on = x.id; document.querySelectorAll('#feedList .fitem').forEach((n) => n.classList.toggle('on', n === b));
+    SHELL.pick(x);
+  });
+  if (window.ResizeObserver) { const ro = new ResizeObserver(dockSize); ro.observe($('#gBar')); ro.observe($('#recCtl')); ro.observe($('header')); }
+  MQ.addEventListener ? MQ.addEventListener('change', shellUpdate) : MQ.addListener(shellUpdate);
+  document.addEventListener('keydown', (e) => {   // H : cacher / afficher l'interface
+    if ((e.key === 'h' || e.key === 'H') && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target.closest && e.target.closest('input,select,textarea,[contenteditable]')) && !fullId) {
+      e.preventDefault(); setChrome(S.bars === false);
+    }
+  });
+}
+
 // ---------- navigation entre écrans ----------
 const ROUTES = { live: 'Direct', events: 'Événements', recordings: 'Enregistrements', explore: 'Explorer', exports: 'Exports', system: 'Système', accounts: 'Comptes' };
 let sysTimer = null;
@@ -3873,6 +4101,7 @@ function go() {
   if (nr === 'exports') loadExports();
   if (nr === 'system') { loadSystem(); sysTimer = setInterval(loadSystem, 10000); }
   if (nr === 'accounts') loadAccounts();
+  shellUpdate();
 }
 function wireScreens() {
   // Événements
@@ -4015,8 +4244,8 @@ async function boot() {
     S.fmode = m; save();
     if (LT.video) ltBackToLive(); else fullMount(id);   // relecture en cours : retour au direct dans le nouveau mode
   };
-  $('#barsOff').onclick = () => { S.bars = false; save(); layout(); };
-  $('#barsOn').onclick = () => { S.bars = true; save(); layout(); };
+  $('#barsOff').onclick = () => setChrome(false);
+  $('#barsOn').onclick = () => setChrome(true);
   $('#editBtn').onclick = () => setEditing(!editing);
   $('#resetBtn').onclick = () => { if (isTall()) S.views[S.current].portrait = portraitOf(defaultView(cams)); else { const p = S.views[S.current].portrait; S.views[S.current] = defaultView(cams); if (p) S.views[S.current].portrait = p; } save(); layout(); };
   document.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => { if (isMobile()) { S.mmode = b.dataset.mode; S.mcmode = {}; } else { S.mode = b.dataset.mode; S.cmode = {}; } save(); layout(); }; });
@@ -4052,6 +4281,7 @@ async function boot() {
   wireSettings();
   wirePresence();
   wireScreens();
+  wireShell();
   go();
   headerAutoHide();
   pollEvents(); pollStats();
