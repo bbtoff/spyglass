@@ -232,7 +232,7 @@ nav:not(.tabbar) a.ext{margin-top:12px;color:var(--muted);font-size:13px}
 .tl-hours{position:absolute;left:0;right:0;top:0;height:18px}
 .tl-clip{position:absolute;inset:0;overflow:hidden;border-radius:10px;pointer-events:none}
 .pctl .pzoom{margin-left:auto}
-.pctl .pclock{min-width:9ch}
+.pctl .pclock{width:21ch;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .recbar{margin:10px 0 6px}
 .tl-hours span{position:absolute;top:2px;transform:translateX(-50%);font-size:10px;color:var(--muted)}
 .tl-hours span::after{content:"";position:absolute;left:50%;top:14px;height:46px;border-left:1px solid #1F252B}
@@ -1851,7 +1851,7 @@ function grHead(w) {
   if (w == null || GR.w == null) { h.hidden = true; return; }
   if (GR.vL != null && !GR.down && w > grA() + grL() && w - (grA() + grL()) < 30) { grSetView(w - grL() * 0.1, grL()); return; }
   h.hidden = w < grA() || w > grA() + grL(); h.style.left = ((w - grA()) / grL() * 100) + '%';
-  $('#gClock').textContent = 'Relecture · ' + fmtDate(w) + ' ' + fmtTime(w);
+  $('#gClock').textContent = fmtDate(w) + ' ' + fmtTime(w);
 }
 function grStopCam(cam) {
   const p = GR.players[cam]; if (!p) return;
@@ -2021,7 +2021,7 @@ function ltHead(w, noFollow) {
   if (w == null) { h.hidden = true; return; }
   if (!noFollow && LT.vL != null && !LT.down && w > ltA() + ltL() && w - (ltA() + ltL()) < 30) { ltSetView(w - ltL() * 0.1, ltL()); return; }
   h.hidden = w < ltA() || w > ltA() + ltL(); h.style.left = ((w - ltA()) / ltL() * 100) + '%';
-  $('#fClock').textContent = 'Relecture · ' + fmtDate(w) + ' ' + fmtTime(w);
+  $('#fClock').textContent = fmtDate(w) + ' ' + fmtTime(w);
 }
 function ltLiveUi(live) {
   $('#fLive').setAttribute('aria-pressed', String(live));
