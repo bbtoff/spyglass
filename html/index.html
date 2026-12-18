@@ -561,6 +561,13 @@ a[data-route][hidden]{display:none!important}
   header.chrome .htools .daynav input{min-height:38px}
   header.chrome .htools .btn{min-height:38px}
 }
+
+/* Grille sur ordinateur : la barre de chaque tuile se cache quand la souris ne bouge plus ou quitte la tuile,
+   et revient dès qu'on la survole (toujours visible en mode Disposition et sur téléphone) */
+@media (hover: hover) and (min-width: 769px){
+  .app:not(.editing) .tile.idle .bar{opacity:0;transform:translateY(-100%);pointer-events:none}
+  .app:not(.editing) .tile.idle .vinfo{opacity:0;transition:opacity .3s}
+}
 </style>
 </head>
 <body>
