@@ -56,7 +56,9 @@ a.btn{color:inherit;text-decoration:none}
 .help input{min-height:36px;padding:0 10px;border-radius:8px;border:1px solid #3A434C;background:var(--bg);width:160px}
 .chip{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #3A434C;background:var(--bg);font-size:12px;font-weight:600;cursor:pointer}
 #grid{display:grid;gap:8px;grid-auto-flow:dense}
-#grid.auto .tile{height:auto!important;min-height:0}
+#grid.auto{display:block;position:relative}
+#grid.auto .tile{position:absolute;min-height:0}
+#grid.auto .stage video,#grid.auto .stage img,#grid.auto .tile .gprev img,#grid.auto .tile .gprev video{object-fit:cover!important}
 #editBar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:25;display:none;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:rgba(14,17,20,.94);backdrop-filter:blur(6px);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.5);flex-direction:column;align-items:stretch;width:max-content;max-width:calc(100vw - 40px)}
 .app.r-live.editing #editBar{display:flex}
 #editBar .ebRow{display:flex;gap:8px;align-items:center;white-space:nowrap;justify-content:center;flex-wrap:wrap}
@@ -1703,6 +1705,7 @@ function measure() {
   grid.style.gridAutoRows = rowH.toFixed(2) + 'px';
   const solo = isSolo(); grid.classList.toggle('solo', solo);
   if (solo) {
+    grid.classList.remove('auto'); autoClear();
     const top = grid.getBoundingClientRect().top + (document.scrollingElement ? document.scrollingElement.scrollTop : 0);
     const one = gcams().find((id) => !v.hidden.includes(id));
     rowH = Math.max(200, Math.min(w / ratio(one), window.innerHeight - top - 16));
@@ -1710,41 +1713,75 @@ function measure() {
   }
   grid.classList.toggle('auto', autoOn());
   if (autoOn()) { autoPlace(v); return; }
-  grid.style.gridTemplateRows = '';
+  autoClear();
   grid.style.backgroundSize = (colW + GAP).toFixed(2) + 'px ' + (rowH + GAP).toFixed(2) + 'px';
   placeScreenLine();
 }
 // ---------- disposition automatique ----------
-// Toutes les caméras affichées, dans l'ordre de la vue, en une grille régulière qui occupe exactement la
-// hauteur libre de l'écran. On essaie chaque nombre de colonnes et on garde celui qui montre le plus
-// d'image (format de chaque caméra pris en compte) ; une dernière rangée incomplète est centrée.
+// Toutes les caméras affichées, dans l'ordre de la vue, sur tout l'espace libre de l'écran, sans bande noire :
+// chaque rangée est faite de tuiles au format de leur caméra, mises côte à côte sur toute la largeur.
+// On essaie toutes les façons de couper la liste en rangées et on garde celle dont la hauteur tombe le plus
+// près de l'écran (avec des rangées de tailles proches) ; le petit écart restant est rattrapé en rognant
+// à peine les images (quelques %).
 const autoOn = () => !!(S && S.auto) && !editing && !MQ.matches;
-function autoPlace(v) {
-  const ids = shownIds(v).sort(byPos(v)), n = ids.length; if (!n) return;
-  const W = grid.clientWidth || 1000;
+function autoFree() {
   const top = grid.getBoundingClientRect().top + (document.scrollingElement ? document.scrollingElement.scrollTop : 0);
   const main = grid.closest('main') || grid.parentElement;
   let padB = parseFloat(getComputedStyle(main).paddingBottom) || 12;
-  // ce qui suit la grille dans la page (barre d'édition…) compte aussi
+  // ce qui suit la grille dans la page compte aussi
   for (let e = grid.nextElementSibling; e; e = e.nextElementSibling) if (e.offsetParent && getComputedStyle(e).position !== 'fixed') padB += e.offsetHeight;
-  const H = Math.max(160, window.innerHeight - top - padB);
+  return Math.max(160, window.innerHeight - top - padB);
+}
+function autoRows(ar, W, H) {
+  const n = ar.length;
+  const rowH = (a, b) => { let s = 0; for (let i = a; i < b; i++) s += ar[i]; return (W - GAP * (b - a - 1)) / s; };
+  const score = (rows) => {
+    const hs = rows.map(([a, b]) => rowH(a, b)), T = hs.reduce((x, y) => x + y, 0);
+    const f = (H - GAP * (rows.length - 1)) / T;   // étirement vertical pour tomber pile sur la hauteur
+    if (!(f > 0)) return null;
+    return { rows, hs, f, score: Math.abs(Math.log(f)) + 0.15 * Math.log(Math.max(...hs) / Math.min(...hs)) };
+  };
   let best = null;
-  for (let c = 1; c <= n; c++) {
-    const r = Math.ceil(n / c); if (c > 1 && (c - 1) * r >= n) continue;   // même nombre de rangées avec moins de colonnes : déjà essayé
-    const cw = (W - GAP * (c - 1)) / c, ch = (H - GAP * (r - 1)) / r; if (cw < 40 || ch < 30) continue;
-    const seen = ids.reduce((a, id) => { const ar = ratio(id); return a + Math.min(cw, ch * ar) * Math.min(ch, cw / ar); }, 0);
-    if (!best || seen > best.seen + 1) best = { c, r, seen };
+  if (n <= 15) {
+    for (let m = 0; m < 1 << (n - 1); m++) {   // chaque bit : on change de rangée après cette caméra
+      const rows = []; let st = 0;
+      for (let i = 0; i < n - 1; i++) if (m >> i & 1) { rows.push([st, i + 1]); st = i + 1; }
+      rows.push([st, n]);
+      const r = score(rows); if (r && (!best || r.score < best.score)) best = r;
+    }
+  } else {
+    for (let k = 1; k <= n; k++) {   // beaucoup de caméras : rangées de taille égale
+      const rows = []; for (let i = 0; i < k; i++) rows.push([Math.round(i * n / k), Math.round((i + 1) * n / k)]);
+      const r = score(rows); if (r && (!best || r.score < best.score)) best = r;
+    }
   }
-  if (!best) best = { c: Math.ceil(Math.sqrt(n)), r: Math.ceil(n / Math.ceil(Math.sqrt(n))) };
-  const { c, r } = best, last = n - c * (r - 1);
-  grid.style.gridTemplateColumns = 'repeat(' + (2 * c) + ', minmax(0, 1fr))';
-  grid.style.gridTemplateRows = 'repeat(' + r + ', ' + ((H - GAP * (r - 1)) / r).toFixed(2) + 'px)';
-  grid.style.gridAutoRows = ''; grid.style.backgroundSize = '';
-  ids.forEach((id, i) => {
-    const el = tiles[id] && tiles[id].el; if (!el) return;
-    const row = Math.floor(i / c), col = i % c, off = row === r - 1 ? c - last : 0;
-    el.style.gridColumn = (1 + 2 * col + off) + ' / span 2'; el.style.gridRow = (row + 1) + ' / span 1';
+  return best;
+}
+function autoPlace(v) {
+  const ids = shownIds(v).sort(byPos(v)), n = ids.length; if (!n) return;
+  const W = grid.clientWidth || 1000, H = autoFree(), ar = ids.map((id) => ratio(id));
+  // en rangées (tuiles côte à côte sur toute la largeur), ou en colonnes (empilées sur toute la hauteur)
+  const byRow = autoRows(ar, W, H), byCol = autoRows(ar.map((x) => 1 / x), H, W);
+  const cols = !!byCol && (!byRow || byCol.score < byRow.score - 0.01), best = cols ? byCol : byRow; if (!best) return;
+  grid.style.height = H.toFixed(0) + 'px'; grid.style.backgroundSize = '';
+  const L = cols ? H : W;   // longueur d'une rangée (ou d'une colonne)
+  let y = 0;
+  best.rows.forEach(([a, b], ri) => {
+    const h = best.hs[ri] * best.f; let x = 0;
+    for (let i = a; i < b; i++) {
+      const el = tiles[ids[i]] && tiles[ids[i]].el; if (!el) continue;
+      const w = i === b - 1 ? L - x : best.hs[ri] * (cols ? 1 / ar[i] : ar[i]);   // la dernière tuile prend le reste (arrondis)
+      const r = cols ? { left: y, top: x, width: h, height: w } : { left: x, top: y, width: w, height: h };
+      Object.keys(r).forEach((k) => { el.style[k] = r[k].toFixed(1) + 'px'; });
+      x += w + GAP;
+    }
+    y += h + GAP;
   });
+}
+function autoClear() {
+  if (!grid.style.height) return;
+  grid.style.height = '';
+  Object.values(tiles).forEach((t) => { ['left', 'top', 'width', 'height'].forEach((k) => { t.el.style[k] = ''; }); });
 }
 // Où s'arrêtera l'écran en plein écran : la grille y sera plus large (toute la largeur de l'écran),
 // donc tout grandit dans le même rapport ; on ramène le bas de l'écran à l'échelle d'aujourd'hui
