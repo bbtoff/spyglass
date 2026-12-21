@@ -76,6 +76,7 @@ lecture de 1× à 16×, création d'exports.
   quelques secondes, puis la grille revient.
 - **Frise dans le direct** : une caméra en grand affiche en bas les 24 dernières heures ; un clic pour revoir
 - **Qualité par caméra** : pleine définition par défaut ; le réglage *Qualité* d'une tuile (menu ⋯) passe cette caméra en qualité réduite (flux `camera_sub` de go2rtc en vidéo, image de la détection en mode Images), au choix sur chaque appareil
+- **Caméras virtuelles** : un cadrage d'une caméra (zoom et position) ajouté à la grille comme une caméra à part. Menu ⋯ d'une tuile → *Créer une caméra virtuelle* (reprend le zoom en cours), ou bouton *+ Caméra virtuelle* dans la vue en grand une fois zoomé. Le cadrage se règle avec *Modifier le cadrage* (molette, glisser) puis *Valider* ; il est enregistré dans le profil. La relecture sous la grille et la vue en grand gardent le cadrage
 - **Revoir sous la grille** : le bouton *Revoir* ouvre une frise sous la grille ; au survol chaque caméra affichée montre son image à cet instant, un clic les fait toutes rejouer ensemble (sauts ±10 s / ±1 min, événement précédent/suivant, vitesse 1–16×, ← → [ ] au clavier)
   un moment, « Direct » pour revenir au temps réel, « Exporter ces 2 minutes » pour garder le passage.
 - **Notifications sur le téléphone** avec la photo, réglables par caméra, par horaire, ou seulement quand la maison

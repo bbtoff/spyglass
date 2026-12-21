@@ -113,6 +113,12 @@ a.btn{color:inherit;text-decoration:none}
 @media (hover:none){.act{opacity:1}}
 .zl{height:24px;padding:0 7px;border-radius:6px;border:0;background:var(--accent);color:#0E1114;font-size:11px;font-weight:700;cursor:pointer}
 .zl[hidden]{display:none}
+/* caméras virtuelles : un cadrage d'une vraie caméra, affiché comme une caméra */
+.tile.vcam .name::before{content:'⌖ ';opacity:.7}
+.tile.framing{outline:2px dashed var(--accent);outline-offset:-2px}
+.tile.framing .bar{opacity:1!important;transform:none!important;pointer-events:auto!important}
+.tile.framing .zl{background:var(--accent)}
+.zl.vcb{background:rgba(255,255,255,.14);color:var(--text, #fff);margin-left:6px}
 .tile.inpip .stage{display:none}
 .tile.pipsrc .pipb{background:var(--accent);color:#0E1114;opacity:1}
 .pipzone{position:absolute;box-sizing:border-box;border:1px solid rgba(245,165,36,.85);cursor:move;touch-action:none;z-index:1;transition:border-color .3s}
@@ -1016,11 +1022,79 @@ const app = $('#app'), grid = $('#grid');
 let RATIO = {};
 // Format de chaque caméra (largeur / hauteur) ; hauteur en rangées pour une largeur donnée.
 // Une rangée vaut 9/16 d'une colonne : une tuile w×h a donc un format de (w/h)·(16/9)
-const ratio = (id) => RATIO[id] || 16 / 9;
+const ratio = (id) => RATIO[id] || (VCAM(id) && RATIO[VCAM(id).src]) || 16 / 9;
 const MAXR = 128;
 const fitH = (id, w) => Math.max(1, Math.min(MAXR, Math.round(w * 16 / 9 / ratio(id))));
 let cams = [], names = {}, S = null, editing = false, dragId = null, colW = 80, rowH = 45;
 const tiles = {};
+let IO = null;
+
+// ---------- caméras virtuelles ----------
+// Un cadrage d'une vraie caméra, affiché comme une caméra à part dans la grille. Le cadrage est enregistré
+// par rapport à l'image de la caméra (zoom s, centre cx/cy en fractions de l'image) : il reste juste
+// quelle que soit la taille ou la forme de la tuile. Rangé dans le profil (S.vcams), donc sur tous les appareils.
+const VCAM = (id) => (S && S.vcams && S.vcams[id]) || null;
+const srcOf = (id) => { const v = VCAM(id); return v ? v.src : id; };
+const gcams = () => cams.concat(Object.keys((S && S.vcams) || {}).filter((id) => cams.includes(S.vcams[id].src)));
+// Où l'image est dessinée dans la boîte (« contain » ou « cover »)
+function fitOf(box, stage, src) {
+  const W = box.clientWidth || 1, H = box.clientHeight || 1;
+  const m = stage.querySelector(':scope > video:not(.gv), :scope > img');
+  const mw = m && (m.videoWidth || m.naturalWidth), mh = m && (m.videoHeight || m.naturalHeight);
+  const r = mw && mh ? mw / mh : ratio(src);
+  const cover = !!m && getComputedStyle(m).objectFit === 'cover', wide = W / H > r;
+  const vw = wide !== cover ? H * r : W, vh = wide !== cover ? H : W / r;
+  return { W, H, vw, vh, ox: (W - vw) / 2, oy: (H - vh) / 2, k: Math.min(W / vw, H / vh) };
+}
+const boxToVid = (z, f) => ({ s: Math.max(1, z.s / f.k), cx: ((0.5 - z.x) / z.s * f.W - f.ox) / f.vw, cy: ((0.5 - z.y) / z.s * f.H - f.oy) / f.vh });
+function vidToBox(v, f, z) { const sb = Math.max(1, v.s * f.k); z.s = sb; z.x = 0.5 - sb * (f.ox + v.cx * f.vw) / f.W; z.y = 0.5 - sb * (f.oy + v.cy * f.vh) / f.H; }
+function vcApply(id) {
+  const t = tiles[id], vc = VCAM(id); if (!t || !vc || t.framing) return;
+  t.vcSet = true; vidToBox(vc.z, fitOf(t.el, t.stage, vc.src), t.stage._z); t.zoom.apply(); t.vcSet = false;
+}
+function vcCreate(src, box, stage) {
+  const z = stage && stage._z;
+  const vz = z && z.s > 1.001 ? boxToVid(z, fitOf(box, stage, src)) : { s: 2, cx: 0.5, cy: 0.5 };
+  let n = 1; while (S.vcams && S.vcams[src + '~' + n]) n++;
+  const id = src + '~' + n;
+  S.vcams = Object.assign({}, S.vcams, { [id]: { src, name: names[src] + ' · zoom' + (n > 1 ? ' ' + n : ''), z: vz } });
+  // ajoutée à la vue affichée, juste après sa caméra ; masquée dans les autres vues
+  Object.entries(S.views).forEach(([k, v]) => { [v, v.portrait].forEach((x) => { if (!x) return; if (k !== S.current) x.hidden.push(id); const i = x.order.indexOf(src); x.order.splice(i < 0 ? x.order.length : i + 1, 0, id); x.spans[id] = (x.spans[src] || [3, fitH(src, 3)]).slice(); }); });
+  save(); load(S); syncVTiles(); layout();
+  return id;
+}
+function vcFrame(id, on) {
+  const t = tiles[id]; if (!t || !VCAM(id)) return;
+  if (on) { t.framing = false; vcApply(id); }   // partir du cadrage enregistré
+  t.framing = on; t.el.classList.toggle('framing', on);
+  const zl = t.el.querySelector('.zl'); zl.hidden = !on; zl.textContent = on ? '✓ Valider le cadrage' : '';
+  if (on) { t.wake && t.wake(); return; }
+  save(); vcApply(id);
+}
+function vcRename(id) {
+  const vc = VCAM(id); if (!vc) return;
+  const n = window.prompt('Nom de la caméra virtuelle :', vc.name); if (!n || !n.trim()) return;
+  vc.name = n.trim().slice(0, 60); save(); syncVTiles(); layout();
+}
+function vcDelete(id) {
+  if (!VCAM(id)) return;
+  const v = Object.assign({}, S.vcams); delete v[id]; S.vcams = v;
+  save(); load(S); syncVTiles(); layout();
+}
+// Tuiles à jour avec la liste des caméras (vraies + virtuelles)
+function syncVTiles() {
+  const want = gcams();
+  Object.keys(S.vcams || {}).forEach((id) => { names[id] = S.vcams[id].name; });
+  want.forEach((id) => {
+    if (!tiles[id]) { tiles[id] = makeTile(id); grid.appendChild(tiles[id].el); if (IO) IO.observe(tiles[id].el); }
+    else if (VCAM(id)) { tiles[id].el.querySelector('.name').textContent = names[id]; vcApply(id); }
+  });
+  Object.keys(tiles).forEach((id) => {
+    if (want.includes(id)) return;
+    const t = tiles[id]; if (pip && pip.t === t) closePip();
+    if (t.player) t.player.stop(); grStopCam(id); if (IO) IO.unobserve(t.el); t.el.remove(); delete tiles[id];
+  });
+}
 
 // ---------- persistence ----------
 function defaultView(ids) {
@@ -1035,7 +1109,7 @@ function defaultView(ids) {
 // Quand une tuile est posée ou agrandie, celles qu'elle chevauche descendent juste assez : rien ne
 // remonte tout seul (les trous voulus restent), sauf avec « Tasser ».
 const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-const shownIds = (v) => v.order.filter((id) => cams.includes(id) && !v.hidden.includes(id));
+const shownIds = (v) => { const g = gcams(); return v.order.filter((id) => g.includes(id) && !v.hidden.includes(id)); };
 const byPos = (v) => (a, b) => (v.pos[a] ? v.pos[a][1] : 1e9) - (v.pos[b] ? v.pos[b][1] : 1e9) || (v.pos[a] ? v.pos[a][0] : 0) - (v.pos[b] ? v.pos[b][0] : 0);
 function rectOf(v, id) { const [w, h] = v.spans[id], [x, y] = v.pos[id] || [0, 0], ww = Math.min(w, v.cols); return { x: Math.max(0, Math.min(x, v.cols - ww)), y: Math.max(0, y), w: ww, h }; }
 function firstFree(v, w, h, placed) {
@@ -1109,10 +1183,12 @@ function load(remote) {
   if (remote && local) LOCAL_KEYS.forEach((k) => { if (k in local) S[k] = local[k]; });
   if (S && S.views && S.nav === undefined) S.nav = true;
   if (!S || !S.views) S = { views: { 'Tout': defaultView(cams) }, current: 'Tout', nav: true, mode: 'video' };
+  if (S.vcams) Object.keys(S.vcams).forEach((id) => { names[id] = S.vcams[id].name; });
+  const all = gcams();
   const fix = (v) => {
-    v.order = v.order.filter((id) => cams.includes(id));
-    v.hidden = v.hidden.filter((id) => cams.includes(id));
-    cams.forEach((id) => { if (!v.order.includes(id)) { v.order.push(id); const w = Math.max(1, Math.round(v.cols / 4)); v.spans[id] = [w, fitH(id, w)]; } if (!v.spans[id]) v.spans[id] = [3, fitH(id, 3)]; });
+    v.order = v.order.filter((id) => all.includes(id));
+    v.hidden = v.hidden.filter((id) => all.includes(id));
+    all.forEach((id) => { if (!v.order.includes(id)) { v.order.push(id); const w = Math.max(1, Math.round(v.cols / 4)); v.spans[id] = [w, fitH(id, w)]; } if (!v.spans[id]) v.spans[id] = [3, fitH(id, 3)]; });
     ensurePos(v);
   };
   Object.values(S.views).forEach((v) => { fix(v); if (v.portrait) fix(v.portrait); });
@@ -1306,7 +1382,7 @@ function caps(cam) {
 let SOUND = null;
 const SPK_ON = '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>', SPK_OFF = '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/>';
 function applySound() {
-  cams.forEach((id) => {
+  gcams().forEach((id) => {
     const t = tiles[id]; if (!t) return;
     const v = t.stage.querySelector('video'); if (v) v.muted = SOUND !== id || !!fullId;
     const b = t.el.querySelector('.sndb'); const on = SOUND === id;
@@ -1318,7 +1394,7 @@ function applySound() {
 }
 function setSound(id) { SOUND = id; applySound(); }
 async function tileCaps(id) {
-  const c = await caps(id), t = tiles[id];
+  const c = await caps(srcOf(id)), t = tiles[id]; if (!t) return;
   t.el.querySelector('.sndb').hidden = !c.audio || camMode(id) !== 'video';
 }
 async function sendPtz(cmd) {
@@ -1459,9 +1535,21 @@ function makeTile(id) {
     msg.style.display = t.st === 'live' ? 'none' : 'flex'; msg.textContent = t.st === 'retry' ? 'Reconnexion…' : 'Connexion…';
   };
   const zl = el.querySelector('.zl');
-  el._noZoom = () => editing || t.inPip;
-  t.zoom = zoomable(el, t.stage, (z) => { zl.hidden = z.s <= 1.001; zl.textContent = z.s.toFixed(1) + '×'; if (pip && pip.t === t) updatePip(); });
-  zl.onclick = (e) => { e.stopPropagation(); t.zoom.reset(); };
+  const virt = !!VCAM(id);
+  el._noZoom = () => editing || t.inPip || (virt && !t.framing);   // caméra virtuelle : cadrage modifiable seulement en « Modifier le cadrage »
+  if (virt) { el.classList.add('vcam'); el.querySelector('.name').title = 'Caméra virtuelle — cadrage de ' + names[srcOf(id)]; }
+  t.zoom = zoomable(el, t.stage, (z) => {
+    if (virt) { if (t.framing && !t.vcSet && VCAM(id)) VCAM(id).z = boxToVid(z, fitOf(el, t.stage, srcOf(id))); }
+    else { zl.hidden = z.s <= 1.001; zl.textContent = z.s.toFixed(1) + '×'; }
+    if (pip && pip.t === t) updatePip();
+  });
+  zl.onclick = (e) => { e.stopPropagation(); if (virt) vcFrame(id, false); else t.zoom.reset(); };
+  if (virt) {
+    if (window.ResizeObserver) new ResizeObserver(() => vcApply(id)).observe(el);
+    t.stage.addEventListener('loadedmetadata', () => vcApply(id), true);
+    t.stage.addEventListener('load', () => vcApply(id), true);
+    requestAnimationFrame(() => vcApply(id));
+  }
   el.querySelector('.fsb').onclick = (e) => { e.stopPropagation(); openFull(id); };
   el.querySelector('.sndb').onclick = (e) => { e.stopPropagation(); setSound(SOUND === id ? null : id); };
   el.querySelector('.moreb').onclick = (e) => { e.stopPropagation(); tileMenu(id, e.currentTarget); };
@@ -1531,7 +1619,7 @@ setInterval(() => {
 }, 2000);
 // Une seule caméra affichée (accès invité, vue réduite à une caméra) : elle prend toute la largeur
 // et toute la hauteur disponible, image entière (sans rognage)
-const isSolo = () => { const v = view(); return !editing && !MQ.matches && cams.filter((id) => !v.hidden.includes(id)).length === 1; };
+const isSolo = () => { const v = view(); return !editing && !MQ.matches && gcams().filter((id) => !v.hidden.includes(id)).length === 1; };
 function styleTile(id) {
   const v = view(), t = tiles[id], [w, h] = v.spans[id], cw = Math.min(w, v.cols);
   t.el.style.setProperty('--ar', ratio(id).toFixed(4));
@@ -1615,7 +1703,7 @@ function measure() {
   const solo = isSolo(); grid.classList.toggle('solo', solo);
   if (solo) {
     const top = grid.getBoundingClientRect().top + (document.scrollingElement ? document.scrollingElement.scrollTop : 0);
-    const one = cams.find((id) => !v.hidden.includes(id));
+    const one = gcams().find((id) => !v.hidden.includes(id));
     rowH = Math.max(200, Math.min(w / ratio(one), window.innerHeight - top - 16));
     grid.style.gridAutoRows = rowH.toFixed(2) + 'px'; grid.style.backgroundSize = ''; return;
   }
@@ -1639,7 +1727,7 @@ function layout() {
   const v = view();
   ensurePos(v);
   measure();
-  cams.forEach((id) => {
+  gcams().forEach((id) => {
     const t = tiles[id], hidden = v.hidden.includes(id);
     t.el.style.display = hidden ? 'none' : '';
     if (hidden) { if (t.player) { t.player.stop(); t.player = null; } return; }
@@ -1654,15 +1742,15 @@ function layout() {
     // Pleine définition par défaut ; le bouton HD (choix par appareil) passe une caméra en qualité réduite :
     // flux léger « camera_sub » en vidéo, image de la détection de Frigate en mode Images
     // (en mode Images, Frigate ne fournit que l'image de la détection : pas de choix de qualité)
-    const sub = subOf(id), low = !!(S.sd && S.sd[id]) && !!sub;
+    const sub = subOf(srcOf(id)), low = !!(S.sd && S.sd[id]) && !!sub;
     const src = low ? sub : null, hd = false;
     const hdb = t.el.querySelector('.hdb'); hdb.hidden = mode !== 'video' || !sub; hdb.setAttribute('aria-pressed', String(!low));
     hdb.title = !low ? 'Pleine définition — cliquer pour réduire la qualité de cette caméra' : 'Qualité réduite — cliquer pour revenir en pleine définition';
-    if (route === 'live' && !GR.players[id] && (!t.player || t.mode !== mode || t.src !== src || t.hd !== hd)) { if (t.player) t.player.stop(); t.mode = mode; t.src = src; t.hd = hd; t.player = mountPlayer(t.stage, id, mode, t.setState, undefined, src, hd); t.setState('connect'); }
+    if (route === 'live' && !GR.players[id] && (!t.player || t.mode !== mode || t.src !== src || t.hd !== hd)) { if (t.player) t.player.stop(); t.mode = mode; t.src = src; t.hd = hd; t.player = mountPlayer(t.stage, srcOf(id), mode, t.setState, undefined, src, hd); t.setState('connect'); }
     tileCaps(id);
   });
   applySound();
-  $('#count').textContent = (cams.length - v.hidden.length) + ' / ' + cams.length + ' caméras' + (isTall() ? ' · portrait' : '');
+  $('#count').textContent = (gcams().length - v.hidden.length) + ' / ' + gcams().length + ' caméras' + (isTall() ? ' · portrait' : '');
   renderViews(); renderCols(); renderHidden();
   document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === curMode())));
   grid.classList.toggle('fill', !!S.fill); $('#fillBtn').setAttribute('aria-pressed', String(!!S.fill));
@@ -1710,13 +1798,18 @@ function setEditing(on) {
 // ---------- fullscreen ----------
 let fullPlayer = null, fullId = null, fullZoom = null;
 function openFull(id) {
+  const vz = VCAM(id) ? Object.assign({}, VCAM(id).z) : null; id = srcOf(id);   // caméra virtuelle : sa caméra en grand, avec le même cadrage
   fullId = id; const f = $('#full'); f.classList.add('on'); $('#fullName').textContent = names[id];
   $('#fullTag').textContent = tiles[id].el.querySelector('.tag').textContent;
   if (!fullZoom) {
     const zl = document.createElement('button'); zl.className = 'zl'; zl.hidden = true; zl.title = 'Revenir à 1×';
     $('#fullTag').after(zl);
-    fullZoom = zoomable(f, $('#fullStage'), (z) => { zl.hidden = z.s <= 1.001; zl.textContent = z.s.toFixed(1) + '×'; });
+    const vb = document.createElement('button'); vb.className = 'zl vcb'; vb.hidden = true; vb.textContent = '+ Caméra virtuelle';
+    vb.title = 'Ajouter ce cadrage à la grille comme une caméra à part';
+    zl.after(vb);
+    fullZoom = zoomable(f, $('#fullStage'), (z) => { zl.hidden = z.s <= 1.001; zl.textContent = z.s.toFixed(1) + '×'; vb.hidden = z.s <= 1.001 || !can('live'); vb.textContent = '+ Caméra virtuelle'; });
     zl.onclick = () => fullZoom.reset();
+    vb.onclick = () => { if (!fullId) return; vcCreate(fullId, f, $('#fullStage')); vb.textContent = 'Ajoutée à la grille ✓'; };
     Gestures.on(f, { doubletap: () => {
       const z = $('#fullStage')._z;
       if (z && z.s > 1.001) fullZoom.reset(); else closeFull();   // image zoomée : retour à 1× ; sinon retour à la grille
@@ -1725,6 +1818,7 @@ function openFull(id) {
   fullZoom.reset();
   if (!f._wake) f._wake = autoHide(f); f._wake();
   fullMount(id);
+  if (vz) requestAnimationFrame(() => { if (fullId !== id) return; vidToBox(vz, fitOf(f, $('#fullStage'), id), $('#fullStage')._z); fullZoom.apply(); });
   $('#fSnd').hidden = $('#fTalk').hidden = $('#fPtz').hidden = true;
   fullCaps(id);
   ltOpen(id);
@@ -1839,17 +1933,17 @@ const grA = () => (GR.vA == null ? GR.A : GR.vA), grL = () => (GR.vL == null ? G
 async function grOpen(on) {
   GR.open = on; $('#gBar').hidden = !on; $('#gBtn').setAttribute('aria-pressed', String(on));
   if (!on) { grLive(); return; }
-  const now = Date.now() / 1000, seq = ++GR.seq, cams = shownIds(view());
-  cams.forEach(pvLoad);
+  const now = Date.now() / 1000, seq = ++GR.seq, cams = shownIds(view()), real = [...new Set(cams.map(srcOf))];
+  real.forEach(pvLoad);
   GR.A = now - 86400; GR.L = 86400; GR.vA = GR.vL = null; GR.cams = cams; GR.segs = {}; GR.spans = {}; GR.union = []; GR.reviews = [];
   grRender();
   try {
-    const all = await Promise.all(cams.map((c) => api('/api/' + encodeURIComponent(c) + '/recordings?after=' + Math.floor(GR.A) + '&before=' + Math.ceil(now)).catch(() => [])));
-    const revs = can('events') ? await api('/api/review?cameras=' + encodeURIComponent(cams.join(',')) + '&after=' + Math.floor(GR.A) + '&before=' + Math.ceil(now) + '&limit=1000').catch(() => []) : [];
+    const all = await Promise.all(cams.map((c) => api('/api/' + encodeURIComponent(srcOf(c)) + '/recordings?after=' + Math.floor(GR.A) + '&before=' + Math.ceil(now)).catch(() => [])));
+    const revs = can('events') ? await api('/api/review?cameras=' + encodeURIComponent(real.join(',')) + '&after=' + Math.floor(GR.A) + '&before=' + Math.ceil(now) + '&limit=1000').catch(() => []) : [];
     if (seq !== GR.seq) return;
     cams.forEach((c, i) => { GR.segs[c] = (all[i] || []).slice().sort((x, y) => x.start_time - y.start_time); GR.spans[c] = mergeSpans(GR.segs[c]); });
     GR.union = mergeSpans([].concat(...cams.map((c) => GR.segs[c])).sort((x, y) => x.start_time - y.start_time));
-    GR.reviews = (revs || []).filter((r) => cams.includes(r.camera)).sort((x, y) => x.start_time - y.start_time);
+    GR.reviews = (revs || []).filter((r) => real.includes(r.camera)).sort((x, y) => x.start_time - y.start_time);
   } catch (e) {}
   grRender();
 }
@@ -1890,10 +1984,11 @@ function grStopCam(cam) {
 }
 function grPlayCam(cam, w, mp4, fresh) {
   const t = tiles[cam]; if (!t) return;
+  const rc = srcOf(cam);   // caméra virtuelle : on lit les enregistrements de sa caméra, avec son cadrage
   const now = Date.now() / 1000, win = vodWindow(GR.segs[cam] || [], w, now, mp4);
   if (!win && !fresh && w < now) {
     const seq = GR.seq;
-    moreSegs(cam, GR.segs[cam] || []).then((x) => { if (seq !== GR.seq || GR.w == null) return; GR.segs[cam] = x; GR.spans[cam] = mergeSpans(x); grPlayCam(cam, nearLast(x, w), mp4, true); });
+    moreSegs(rc, GR.segs[cam] || []).then((x) => { if (seq !== GR.seq || GR.w == null) return; GR.segs[cam] = x; GR.spans[cam] = mergeSpans(x); grPlayCam(cam, nearLast(x, w), mp4, true); });
     return;
   }
   grStopCam(cam);
@@ -1906,9 +2001,9 @@ function grPlayCam(cam, w, mp4, fresh) {
   if (!win) { t.setState && t.setState('offline'); return; }
   const { segs, start, end, pos } = win;
   p.map = buildMap(segs, start, end); p.end = end;
-  p.ctl = attachVideo(v, mp4 ? clipUrl(cam, start, end) : vodUrl(cam, start, end), () => {
+  p.ctl = attachVideo(v, mp4 ? clipUrl(rc, start, end) : vodUrl(rc, start, end), () => {
     if (mp4 || GR.players[cam] !== p) return;
-    const at = (p.map.length ? mapTW(p.map, vTime(v)) : null) || pos, again = vodRetry(cam);
+    const at = (p.map.length ? mapTW(p.map, vTime(v)) : null) || pos, again = vodRetry(rc);
     setTimeout(() => { if (GR.players[cam] === p) grPlayCam(cam, at, !again); }, again ? 1000 : 0);
   });
   vodStartAt(v, p.map, pos, mp4);
@@ -1964,7 +2059,7 @@ function grPreview(w, now) {
     if (!sc.box.isConnected) t.stage.appendChild(sc.box);
     const rec = (GR.spans[c] || []).some((x) => w >= x.s && w <= x.e);
     sc.box.classList.toggle('none', !rec);
-    if (rec) sc.show(c, w, now); else sc.stop();
+    if (rec) sc.show(srcOf(c), w, now); else sc.stop();
   });
 }
 function grPreviewOff() { Object.values(GR.prev).forEach((sc) => { sc.unload(); sc.box.remove(); }); }
@@ -2543,7 +2638,7 @@ async function pollEvents() {
     const by = {};
     ev.forEach((e) => { if (e.end_time) return; (by[e.camera] = by[e.camera] || new Set()).add(LABELS[e.label] || e.label); });
     spotCheck(ev);
-    cams.forEach((id) => { const s = by[id]; tiles[id].el.classList.toggle('alert', !!s); tiles[id].el.querySelector('.tag').textContent = s ? [...s].join(', ') : ''; });
+    gcams().forEach((id) => { if (!tiles[id]) return; const s = by[srcOf(id)]; tiles[id].el.classList.toggle('alert', !!s); tiles[id].el.querySelector('.tag').textContent = s ? [...s].join(', ') : ''; });
     if (fullId) $('#fullTag').textContent = by[fullId] ? [...by[fullId]].join(', ') : '';
     $('#stEv').textContent = Object.keys(by).length ? Object.values(by).reduce((n, s) => n + s.size, 0) + ' objet(s)' : 'aucun';
   } catch (e) { $('#stEv').textContent = '—'; }
@@ -4033,6 +4128,11 @@ function tileMenu(id, anchor, at) {
   if (q('.pipb')) items.push(['Incrustation (PiP)', t.el.classList.contains('pipsrc') ? 'oui' : 'non', t.el.classList.contains('pipsrc'), () => q('.pipb').click()]);
   items.push(['Barre de la tuile', 'visible', true, () => q('.barb').click()]);
   items.push(['Plein écran', '', false, () => openFull(id)]);
+  if (VCAM(id)) {
+    items.push(['Modifier le cadrage', 'molette · glisser', false, () => vcFrame(id, true)]);
+    items.push(['Renommer…', '', false, () => vcRename(id)]);
+    items.push(['Supprimer cette caméra virtuelle', '', false, () => vcDelete(id)]);
+  } else items.push(['Créer une caméra virtuelle', t.stage._z && t.stage._z.s > 1.001 ? 'ce zoom' : 'zoom 2×', false, () => { const n = vcCreate(id, t.el, t.stage); t.zoom.reset(); vcFrame(n, true); }]);
   const m = document.createElement('div'); m.className = 'tmenu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Réglages de ' + names[id]);
   m.innerHTML = '<div class="th">' + esc(names[id]) + '</div>' + items.map((x, i) =>
     '<button role="menuitemcheckbox" aria-checked="' + x[2] + '" data-i="' + i + '">' + esc(x[0]) + '<span class="v">' + esc(x[1]) + '</span></button>').join('');
@@ -4092,7 +4192,7 @@ function feedRender(title, count, items, pick) {
 }
 async function feedLive() {
   if (route !== 'live' || document.hidden) return;
-  const ids = shownIds(view()); if (!ids.length) { feedRender('Événements', '', [], null); return; }
+  const ids = [...new Set(shownIds(view()).map(srcOf))]; if (!ids.length) { feedRender('Événements', '', [], null); return; }
   const r = await api('/api/review?cameras=' + encodeURIComponent(ids.join(',')) + '&limit=40').catch(() => null);
   if (!r || route !== 'live') return;
   const items = r.filter((x) => ids.includes(x.camera)).sort((a, b) => b.start_time - a.start_time).slice(0, 40);
@@ -4127,7 +4227,7 @@ function wireShell() {
 const ROUTES = { live: 'Direct', events: 'Événements', recordings: 'Enregistrements', explore: 'Explorer', exports: 'Exports', system: 'Système', accounts: 'Comptes' };
 let sysTimer = null;
 function suspendLive() {
-  cams.forEach((id) => { const t = tiles[id]; if (pip && pip.t === t) return; if (t.player) { t.player.stop(); t.player = null; } });
+  Object.values(tiles).forEach((t) => { if (pip && pip.t === t) return; if (t.player) { t.player.stop(); t.player = null; } });
 }
 function go() {
   const want = (location.hash || '#' + firstAllowedRoute()).slice(1).split('?')[0];
@@ -4237,7 +4337,7 @@ async function boot() {
     document.addEventListener('visibilitychange', async () => {
       if (document.hidden || editing || pushT) return;
       const r = await fetchLayout();
-      if (r && JSON.stringify(shared(r)) !== JSON.stringify(shared(S))) { load(r); try { localStorage.setItem(lkey(), JSON.stringify(S)); } catch (e) {} if (route === 'live') layout(); }
+      if (r && JSON.stringify(shared(r)) !== JSON.stringify(shared(S))) { load(r); syncVTiles(); try { localStorage.setItem(lkey(), JSON.stringify(S)); } catch (e) {} if (route === 'live') layout(); }
     });
   }
   if (KIOSK.on) {
@@ -4249,8 +4349,8 @@ async function boot() {
     document.addEventListener('pointerdown', (e) => { if (e.clientX < 60 && e.clientY < 60) kt = setTimeout(() => { KIOSK.on = false; app.classList.remove('kiosk'); headerShow(); }, 2000); }, true);
     document.addEventListener('pointerup', () => clearTimeout(kt), true);
   }
-  grid.addEventListener('loadedmetadata', (e) => { const t = e.target.closest && e.target.closest('.tile'); if (t) learnRatio(t.dataset.id, e.target.videoWidth, e.target.videoHeight); }, true);
-  grid.addEventListener('load', (e) => { const t = e.target.tagName === 'IMG' && e.target.closest('.tile'); if (t) learnRatio(t.dataset.id, e.target.naturalWidth, e.target.naturalHeight); }, true);
+  grid.addEventListener('loadedmetadata', (e) => { const t = e.target.closest && e.target.closest('.tile'); if (t && !e.target.classList.contains('gv')) learnRatio(srcOf(t.dataset.id), e.target.videoWidth, e.target.videoHeight); }, true);
+  grid.addEventListener('load', (e) => { const t = e.target.tagName === 'IMG' && e.target.closest('.tile'); if (t) learnRatio(srcOf(t.dataset.id), e.target.naturalWidth, e.target.naturalHeight); }, true);
   // Plein écran du navigateur (cache onglets et favoris, y compris en plein écran macOS)
   {
     const de = document.documentElement, b = $('#fsBtn');
@@ -4283,7 +4383,7 @@ async function boot() {
   $('#ebTog').onclick = () => { const m = $('#editBar').classList.toggle('min'); $('#ebTog').setAttribute('aria-label', m ? 'Déplier la barre' : 'Replier la barre'); };
   $('#fillBtn').onclick = () => { S.fill = !S.fill; save(); layout(); };
   $('#fitBtn').onclick = () => { fitView(view()); save(); layout(); };
-  cams.forEach((id) => { tiles[id] = makeTile(id); grid.appendChild(tiles[id].el); });
+  syncVTiles();
   $('#navBtn').onclick = () => { S.nav = !S.nav; save(); layout(); };
   $('#navOpen').onclick = () => { S.nav = true; save(); layout(); };
   $('#fMode').onclick = () => {
@@ -4304,12 +4404,12 @@ async function boot() {
   if (MQ.addEventListener) MQ.addEventListener('change', onMQ); else MQ.addListener(onMQ);
   // Tuiles visibles (mobile) : on ne lit que ce qui est à l'écran
   if ('IntersectionObserver' in window) {
-    const io = new IntersectionObserver((entries) => {
+    IO = new IntersectionObserver((entries) => {
       let changed = false;
       entries.forEach((en) => { const t = tiles[en.target.dataset.id]; if (t && t.visible !== en.isIntersecting) { t.visible = en.isIntersecting; changed = true; } });
       if (changed && isMobile() && route === 'live') layout();
     }, { rootMargin: '150px 0px' });
-    cams.forEach((id) => io.observe(tiles[id].el));
+    Object.values(tiles).forEach((t) => IO.observe(t.el));
   }
   $('#viewName').addEventListener('change', (e) => {
     const n = e.target.value.trim(); if (!n || n === S.current || S.views[n]) { e.target.value = S.current; return; }
