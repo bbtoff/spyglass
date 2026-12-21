@@ -308,13 +308,16 @@ Spyglass peut être exposé derrière un reverse proxy HTTPS (Nginx Proxy Manage
 
 ## Mise à jour et sauvegarde
 
-- **Unraid** : onglet Docker → *Check for updates* → *Apply update*.
+- **Unraid** : onglet Docker → *Check for updates* → *Apply update* (ou *Force Update* sur le conteneur).
+  L'étiquette `:latest` suit chaque version validée par les tests automatiques.
 - **Docker** : `docker pull ghcr.io/bbtoff/spyglass:latest` puis recréer le conteneur
   (`docker compose up -d` avec Compose).
 - **Sauvegarde** : **Système → Réglages → Télécharger une sauvegarde** (comptes, droits, accès temporaires,
   dispositions, notifications, maison) ; **Restaurer…** la recharge. Le dossier `/config` complet convient aussi.
-- **Dispositions** : enregistrées avec le compte, on les retrouve sur tous les navigateurs. Restent propres à
-  chaque écran : la vue affichée, le mode vigie, la mise en avant, le menu caché, le mode Vidéo / Images.
+- **Dispositions** : les vues et les caméras virtuelles sont enregistrées avec le compte, on les retrouve sur tous
+  les navigateurs. Restent propres à chaque écran : la vue affichée, le mode vigie, la mise en avant, le menu caché,
+  le mode Vidéo / Images (et par caméra), la qualité par caméra, *Auto*, *Remplir*, le panneau Événements et
+  l'interface cachée.
 
 ## Passer de Vigie à Spyglass
 
@@ -331,6 +334,8 @@ Vigie s'appelle désormais **Spyglass for Frigate**. Rien n'est perdu : même do
 | Symptôme | Cause probable et solution |
 |---|---|
 | « Frigate injoignable » / pas d'image | `FRIGATE_URL` incorrecte, ou port 8971 (authentifié) au lieu de 5000. Tester depuis le serveur : `curl http://<ip>:5000/api/version` |
+| Une tuile indique « vidéo indisponible · images 1/s » | La vidéo de cette caméra a échoué plusieurs fois (réseau, veille) : la tuile affiche des images en attendant et retente la vidéo toute seule (30 s, puis jusqu'à 2 min) |
+| Le direct rame ou saccade | Trop de flux en pleine définition pour l'ordinateur ou la connexion : menu de la tuile (clic droit) → *Qualité* pour passer les caméras concernées sur le flux léger `camera_sub` ; l'incrustation de la tuile affiche résolution, images/s et retard |
 | Le direct reste noir, les images fonctionnent | Flux H.265 non lu par le navigateur, ou WebSockets bloqués par le proxy. Passer en mode « Images », activer les WebSockets, ou déclarer un flux secondaire H.264 dans Frigate (`live.streams`) |
 | Retour à la page de connexion après la connexion | Horloge du serveur décalée, ou cookie bloqué. En HTTPS derrière un proxy, vérifier que le proxy transmet `X-Forwarded-Proto` |
 | Toutes les connexions semblent venir de la même adresse | `TRUSTED_PROXIES` ne contient pas l'adresse du reverse proxy |

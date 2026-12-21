@@ -17,7 +17,7 @@
   <img src="https://img.shields.io/badge/Unraid-template-F15A2C" alt="Unraid">
 </p>
 
-![Le direct : grille personnalisable](docs/live.png)
+![Le direct : la grille remplit tout l'écran, une caméra virtuelle en bas à droite](docs/live.png)
 
 ## Pourquoi Spyglass ?
 
@@ -30,19 +30,56 @@ Rien à installer dans Frigate, rien à modifier dans sa configuration.
 
 ## Ce qu'on peut faire
 
-- **Interface en cadre** : bandeau en haut, navigation à gauche, derniers événements à droite, frise de relecture en bas, en panneaux de verre dépoli ; un bouton (ou la touche H) les fait glisser hors de l'écran pour ne garder que les caméras
-- **Gestes** : double-clic / double-tap sur une tuile pour l'ouvrir en grand (et dans la vue en grand pour revenir), appui long ou clic droit pour ses réglages (vidéo ou images, qualité, incrustation, barre)
+### Une interface qui laisse la place à l'image
 
-### Une grille qu'on dispose soi-même
+L'interface fait le tour de l'écran en panneaux de verre dépoli : bandeau en haut, navigation à gauche,
+derniers événements à droite, frise de relecture en bas. Tout reste en place pour cliquer sans viser,
+et tout s'escamote quand on veut seulement regarder :
 
-- **Placement libre** : on attrape une tuile et on la pose où l'on veut, on la redimensionne par n'importe quel bord ;
-  chaque tuile garde le format de sa caméra ; grille de 6 à 48 colonnes, modèles prêts à l'emploi
+- **Tout cacher** : le bouton en haut à droite (ou la touche **H**) fait glisser les panneaux hors de l'écran ; le bouton *Interface* les ramène
+- **Panneau Événements** : la flèche en haut du panneau (ou la touche **E**) le range, une languette sur le bord droit le fait revenir ; la grille reprend la place
+- La barre de chaque caméra apparaît au survol et se retire quand la souris ne bouge plus
+
+| Interface cachée | Panneau Événements rangé |
+|---|---|
+| ![Interface cachée](docs/bars-off.png) | ![Panneau Événements rangé](docs/feed-off.png) |
+
+### Une grille qui remplit l'écran… ou qu'on dispose soi-même
+
+- **Auto** : les caméras de la vue occupent tout l'écran, sans défilement **ni bande noire**. Chaque tuile prend
+  le format de sa caméra et Spyglass choisit la répartition en rangées (ou en colonnes) qui tombe au plus près de
+  l'écran ; le petit écart restant est rattrapé en rognant à peine les bords. Tout se recalcule quand la fenêtre
+  change de taille ou qu'on range un panneau.
+- **Placement libre** (bouton *Disposition*) : on attrape une tuile et on la pose où l'on veut, on la redimensionne
+  par n'importe quel bord ; grille de 6 à 48 colonnes, modèles prêts à l'emploi
 - Des **vues** (« Tout », « Nuit », « Extérieur »…) **enregistrées avec le compte** : on les retrouve sur tous les navigateurs
+- **Gestes** : double-clic (ou double-tap) sur une tuile pour l'ouvrir en grand, double-clic pour revenir ;
+  **clic droit ou appui long** pour le menu de la tuile
 - **Lien kiosque** pour une tablette au mur ou une télé : la vue en plein écran, sans menu, écran toujours allumé
 - **Son** par caméra, **interphone** sur les caméras équipées d'un haut-parleur, **pavé de commande** des caméras motorisées
-- La vidéo en direct via go2rtc, ou des images rafraîchies chaque seconde pour économiser le réseau
 - Les caméras qui détectent quelque chose s'entourent en orange, avec l'objet détecté
-- Les bandeaux et la barre du haut disparaissent au bout de quelques secondes pour laisser toute la place à l'image
+
+Le **menu d'une tuile** règle chaque caméra séparément : vidéo en direct ou une image par seconde, **qualité**
+(pleine définition par défaut, ou flux léger `camera_sub` de go2rtc), incrustation (PiP), barre de la tuile,
+plein écran, et création d'une caméra virtuelle. Une incrustation discrète indique ce qu'on regarde
+(`1920×1080 · 20 i/s · retard 0,4 s`).
+
+![Le menu d'une tuile](docs/tile-menu.png)
+
+### Caméras virtuelles
+
+Un cadrage d'une caméra, ajouté à la grille **comme une caméra à part** : la porte d'entrée vue par la caméra
+de l'allée, la boîte aux lettres, le portail…
+
+- menu de la tuile → *Créer une caméra virtuelle* (reprend le zoom en cours), ou bouton *+ Caméra virtuelle*
+  dans la vue en grand une fois zoomé ;
+- *Modifier le cadrage* : molette et glisser directement sur la tuile, puis *Valider* ; le reste du temps le cadrage est verrouillé ;
+- elle s'utilise comme les autres : vidéo ou images, son, alertes de sa caméra, vue en grand déjà cadrée,
+  relecture sous la grille avec le même cadrage ; renommer et supprimer depuis son menu.
+
+Le cadrage est enregistré avec le compte et reste juste quelle que soit la taille de la tuile.
+
+![Cadrer une caméra virtuelle](docs/vcam.png)
 
 ### Zoomer sans quitter la grille
 
@@ -54,6 +91,17 @@ agrandie dans la PiP ; on le déplace et on le redimensionne directement sur la 
 
 ### Revoir ce qui s'est passé
 
+**Sous la grille**, la frise des 24 dernières heures de toutes les caméras : au survol, chaque tuile montre son image
+à cet instant (vidéos d'aperçu de Frigate) ; un clic et toutes les caméras rejouent ensemble. Sauts ±10 s / ±1 min,
+événement précédent / suivant, vitesse 1× à 16×, au clavier aussi (← → [ ]). *Direct* revient au temps réel.
+Les boutons ne bougent pas d'un pixel entre le direct et la relecture.
+
+![Revoir sous la grille](docs/grid-replay.png)
+
+Une caméra **en grand** a la même frise, zoomable et qu'on fait glisser quand elle est zoomée.
+
+![Frise dans la vue en grand](docs/live-timeline.png)
+
 | Événements | Lecture |
 |---|---|
 | ![Événements](docs/events.png) | ![Lecture d'un événement](docs/event-play.png) |
@@ -61,9 +109,15 @@ agrandie dans la PiP ; on le déplace et on le redimensionne directement sur la 
 
 ![Enregistrements](docs/recordings.png)
 
-Frise de 24 h zoomable avec **aperçu de l'image au survol** (on retrouve un passage sans lancer la lecture ; fluide grâce aux vidéos d'aperçu basse définition de Frigate 0.14+),
-sauts de 10 s / 1 min et d'un événement à l'autre (aussi au clavier : ← →, Maj, [ ]), zoom dans la vidéo,
-lecture de 1× à 16×, création d'exports.
+**Enregistrements** s'ouvre sur le dernier événement. Frise de 24 h zoomable avec **aperçu de l'image au survol**,
+sauts de 10 s / 1 min et d'un événement à l'autre (← →, Maj, [ ]), zoom dans la vidéo, lecture de 1× à 16×,
+création d'exports. Les sauts restent fiables même sur une caméra qui n'enregistre qu'au mouvement : on atterrit
+sur de l'image, pas dans un trou.
+
+| Caméras synchronisées | Recherche par période |
+|---|---|
+| ![Caméras synchronisées](docs/sync.png) | ![Recherche par période](docs/explore.png) |
+| Jusqu'à 4 caméras relues au même instant, pour suivre quelqu'un de l'allée à l'entrée | Du… au…, et une plage horaire : « les nuits, 22 h → 6 h » |
 
 **Recherche par description** dans Explorer : « camion blanc », « personne avec un sac », « livreur »
 (recherche sémantique de Frigate).
@@ -74,22 +128,10 @@ lecture de 1× à 16×, création d'exports.
   l'écran reste allumé. Idéal pour une tablette au mur.
 - **Mise en avant automatique** : quand une caméra repère une personne ou un véhicule, elle passe en grand
   quelques secondes, puis la grille revient.
-- **Frise dans le direct** : une caméra en grand affiche en bas les 24 dernières heures ; un clic pour revoir
-- **Qualité par caméra** : pleine définition par défaut ; le réglage *Qualité* d'une tuile (menu ⋯) passe cette caméra en qualité réduite (flux `camera_sub` de go2rtc en vidéo, image de la détection en mode Images), au choix sur chaque appareil
-- **Panneau Événements masquable** : la flèche en haut du panneau (ou la touche E) le cache, la languette sur le bord droit le fait revenir ; la grille reprend la place. Choix propre à chaque appareil
-- **Disposition automatique** (bouton *Auto*, propre à chaque appareil) : les caméras de la vue occupent tout l'écran disponible, sans défilement ni bande noire. Chaque tuile prend le format de sa caméra, les tuiles sont réparties en rangées (ou en colonnes) choisies pour tomber au plus près de la taille de l'écran ; le petit écart restant est rattrapé en rognant à peine les bords. Suit la taille de la fenêtre
-- **Caméras virtuelles** : un cadrage d'une caméra (zoom et position) ajouté à la grille comme une caméra à part. Menu ⋯ d'une tuile → *Créer une caméra virtuelle* (reprend le zoom en cours), ou bouton *+ Caméra virtuelle* dans la vue en grand une fois zoomé. Le cadrage se règle avec *Modifier le cadrage* (molette, glisser) puis *Valider* ; il est enregistré dans le profil. La relecture sous la grille et la vue en grand gardent le cadrage
-- **Revoir sous la grille** : le bouton *Revoir* ouvre une frise sous la grille ; au survol chaque caméra affichée montre son image à cet instant, un clic les fait toutes rejouer ensemble (sauts ±10 s / ±1 min, événement précédent/suivant, vitesse 1–16×, ← → [ ] au clavier)
-  un moment, « Direct » pour revenir au temps réel, « Exporter ces 2 minutes » pour garder le passage.
 - **Notifications sur le téléphone** avec la photo, réglables par caméra, par horaire, ou seulement quand la maison
   est en **mode absent** (piloté par Home Assistant), et un **résumé de la nuit** chaque matin.
-
-![Frise dans le direct](docs/live-timeline.png)
-
-| Caméras synchronisées | Recherche par période |
-|---|---|
-| ![Caméras synchronisées](docs/sync.png) | ![Recherche par période](docs/explore.png) |
-| Jusqu'à 4 caméras relues au même instant, pour suivre quelqu'un de l'allée à l'entrée | Du… au…, et une plage horaire : « les nuits, 22 h → 6 h » |
+- **Une page qui tient des jours** : si la vidéo d'une caméra se coupe (réseau, veille du PC), la tuile passe en
+  images le temps qu'il faut et retente la vidéo toute seule.
 
 ### Flouter avant de partager
 
@@ -108,7 +150,7 @@ Mode d'emploi, points clés et suivi : [docs/FLOUTAGE.md](docs/FLOUTAGE.md).
 ### Sur le téléphone
 
 Une barre d'onglets en bas, une grille en 1 ou 2 colonnes, des images par défaut pour ménager la 4G,
-la vidéo en plein écran d'un geste. S'installe sur l'écran d'accueil comme une appli.
+la frise de relecture sous la grille, la vidéo en plein écran d'un geste. S'installe sur l'écran d'accueil comme une appli.
 Sur une tablette tenue en hauteur, chaque vue a sa propre disposition « portrait » qui remplit l'écran.
 
 <p align="center"><img src="docs/mobile-duo.png" width="560" alt="Spyglass sur smartphone"></p>
@@ -155,7 +197,7 @@ Puis ouvrir `http://<serveur>:8097` et se connecter. Sur Unraid, un template est
 ## Bon à savoir
 
 - Spyglass ne modifie rien dans Frigate et n'enregistre aucune vidéo : il affiche ce que Frigate enregistre.
-- Les vues sont enregistrées avec le compte ; la vue affichée et le mode vigie restent propres à chaque écran.
+- Les vues et les caméras virtuelles sont enregistrées avec le compte ; la vue affichée, le mode vigie, *Auto*, *Remplir*, la qualité par caméra et le panneau Événements restent propres à chaque écran.
 - Vous utilisiez **Vigie** ? C'est le même projet sous un nouveau nom : voir [Passer de Vigie à Spyglass](docs/INSTALLATION.md#passer-de-vigie-à-spyglass).
 - Les prochaines améliorations prévues sont dans [TODO.md](TODO.md).
 

@@ -521,6 +521,9 @@ a[data-route][hidden]{display:none!important}
 #feedOn:hover{color:var(--accent)}
 .app.feed-off:not(.kiosk):not(.bars-off):not(.editing) #feedOn{display:flex}
 @media (max-width:768px){#feedOn{display:none!important}}
+/* téléphone en 2 colonnes : tuiles trop étroites pour l'objet détecté (le cadre orange suffit) et les infos du flux */
+@media (max-width:768px){#grid.mc2 .bar .tag,#grid.mc2 .tile .vinfo{display:none!important}}
+.tile .vinfo{max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis}
 .feed .flist{display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0;margin:0 -6px;padding:0 6px}
 .fitem{display:flex;gap:10px;align-items:center;padding:7px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid transparent;color:inherit;text-align:left;cursor:pointer;width:100%;font:inherit}
 .fitem:hover{background:rgba(255,255,255,.08)}
@@ -1835,7 +1838,7 @@ function layout() {
   document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === curMode())));
   grid.classList.toggle('fill', !!S.fill); $('#fillBtn').setAttribute('aria-pressed', String(!!S.fill));
   $('#autoBtn').setAttribute('aria-pressed', String(!!S.auto));
-  const mc = S.mcols || 1; grid.style.setProperty('--mcols', mc);
+  const mc = S.mcols || 1; grid.style.setProperty('--mcols', mc); grid.classList.toggle('mc2', mc > 1);
   document.querySelectorAll('[data-mcols]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.mcols) === mc)));
   app.classList.toggle('nonav', !S.nav);
   app.classList.toggle('bars-off', S.bars === false);
