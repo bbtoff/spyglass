@@ -514,7 +514,13 @@ a[data-route][hidden]{display:none!important}
   nav.rail .whoami .logoutl{display:flex;align-items:center;justify-content:center;width:44px;height:40px;border-radius:12px}
 }
 .feed .fhead{display:flex;justify-content:space-between;align-items:baseline;font-size:15px}
-.feed .fhead .muted{font-size:12px}
+.feed .fhead .muted{font-size:12px;margin-left:auto;margin-right:8px}
+.feed .fclose{background:none;border:0;color:var(--muted);cursor:pointer;padding:4px;border-radius:6px;display:flex;align-self:center}
+.feed .fclose:hover{color:var(--accent);background:rgba(255,255,255,.06)}
+#feedOn{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:30;width:18px;height:64px;padding:0;border-radius:8px 0 0 8px;border:1px solid var(--line);border-right:0;background:var(--panel,#171C21);color:var(--muted);display:none;align-items:center;justify-content:center;cursor:pointer}
+#feedOn:hover{color:var(--accent)}
+.app.feed-off:not(.kiosk):not(.bars-off):not(.editing) #feedOn{display:flex}
+@media (max-width:768px){#feedOn{display:none!important}}
 .feed .flist{display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0;margin:0 -6px;padding:0 6px}
 .fitem{display:flex;gap:10px;align-items:center;padding:7px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid transparent;color:inherit;text-align:left;cursor:pointer;width:100%;font:inherit}
 .fitem:hover{background:rgba(255,255,255,.08)}
@@ -612,9 +618,10 @@ a[data-route][hidden]{display:none!important}
 
   <button class="btn" id="barsOn" title="Afficher l'interface (touche H)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><span>Interface</span></button>
   <aside class="feed chrome" id="feed" aria-label="Derniers événements">
-    <div class="fhead"><b id="feedTitle">Événements</b><span class="muted" id="feedCount"></span></div>
+    <div class="fhead"><b id="feedTitle">Événements</b><span class="muted" id="feedCount"></span><button class="fclose" id="feedOff" aria-label="Masquer le panneau Événements" title="Masquer le panneau Événements (touche E)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
     <div class="flist" id="feedList"></div>
   </aside>
+  <button id="feedOn" aria-label="Afficher le panneau Événements" title="Afficher le panneau Événements (touche E)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
   <button id="navOpen" aria-label="Afficher le menu" title="Afficher le menu"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
   <main>
     <header class="chrome">
@@ -1170,7 +1177,7 @@ let remoteReady = false, pushT = null;
 const lkey = () => KEY + (ME.user ? ':' + ME.user : '');
 const syncable = () => !ME.guest && (!!ME.user || !ME.auth);
 // Propres à chaque écran (non partagés) : vue affichée, mode vigie, mise en avant, menu, mode vidéo/images…
-const LOCAL_KEYS = ['current', 'rotate', 'spot', 'nav', 'mode', 'mmode', 'mcols', 'fill', 'auto', 'bars', 'sd', 'cmode', 'mcmode', 'fmode'];
+const LOCAL_KEYS = ['current', 'rotate', 'spot', 'nav', 'mode', 'mmode', 'mcols', 'fill', 'auto', 'feedOff', 'bars', 'sd', 'cmode', 'mcmode', 'fmode'];
 const shared = (o) => { const c = Object.assign({}, o); LOCAL_KEYS.forEach((k) => { delete c[k]; }); return c; };
 function pushLayout(keep) {
   clearTimeout(pushT); pushT = null;
@@ -4239,14 +4246,20 @@ function shellUpdate() {
   const desk = !MQ.matches, live = route === 'live', rec = route === 'recordings';
   placeRecTools(rec && desk);
   const dock = !KIOSK.on && !editing && ((live && can('recordings')) || (rec && can('recordings')));
-  app.classList.toggle('has-feed', desk && !KIOSK.on && !editing && ((live && can('events')) || rec));
+  const feedable = desk && !KIOSK.on && !editing && ((live && can('events')) || rec);
+  app.classList.toggle('has-feed', feedable && !S.feedOff);
+  app.classList.toggle('feed-off', feedable && !!S.feedOff);   // masqué à la main : une languette à droite le fait revenir
   app.classList.toggle('has-dock', dock);
   // Direct : la frise de toutes les caméras est toujours là (rechargée toutes les 5 min quand on regarde le direct)
   if (live && can('recordings') && !KIOSK.on && (!GR.open || (GR.w == null && Date.now() - SHELL.grAt > 300000))) { SHELL.grAt = Date.now(); grOpen(true); }
   requestAnimationFrame(dockSize);
   clearInterval(SHELL.feedT); SHELL.feedT = null;
-  if (live && desk && can('events') && !KIOSK.on) { feedLive(); SHELL.feedT = setInterval(feedLive, 15000); }
-  if (rec) feedRec();
+  if (live && desk && can('events') && !KIOSK.on && !S.feedOff) { feedLive(); SHELL.feedT = setInterval(feedLive, 15000); }
+  if (rec && !S.feedOff) feedRec();
+}
+function setFeed(on) {
+  S.feedOff = !on; save(); shellUpdate();
+  if (route === 'live') requestAnimationFrame(() => layout());   // la grille récupère (ou rend) la place
 }
 function dockSize() {
   const d = visibleDock(); if (d) app.style.setProperty('--dockH', d.offsetHeight + 'px');
@@ -4294,6 +4307,11 @@ function wireShell() {
   document.addEventListener('keydown', (e) => {   // H : cacher / afficher l'interface
     if ((e.key === 'h' || e.key === 'H') && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target.closest && e.target.closest('input,select,textarea,[contenteditable]')) && !fullId) {
       e.preventDefault(); setChrome(S.bars === false);
+    }
+    // E : cacher / afficher le panneau Événements
+    if ((e.key === 'e' || e.key === 'E') && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target.closest && e.target.closest('input,select,textarea,[contenteditable]')) && !fullId
+        && (app.classList.contains('has-feed') || app.classList.contains('feed-off'))) {
+      e.preventDefault(); setFeed(!!S.feedOff);
     }
   });
 }
@@ -4470,6 +4488,8 @@ async function boot() {
     if (LT.video) ltBackToLive(); else fullMount(id);   // relecture en cours : retour au direct dans le nouveau mode
   };
   $('#barsOff').onclick = () => setChrome(false);
+  $('#feedOff').onclick = () => setFeed(false);
+  $('#feedOn').onclick = () => setFeed(true);
   $('#barsOn').onclick = () => setChrome(true);
   $('#editBtn').onclick = () => setEditing(!editing);
   $('#resetBtn').onclick = () => { if (isTall()) S.views[S.current].portrait = portraitOf(defaultView(cams)); else { const p = S.views[S.current].portrait; S.views[S.current] = defaultView(cams); if (p) S.views[S.current].portrait = p; } save(); layout(); };
