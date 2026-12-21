@@ -1175,7 +1175,8 @@ class MSEPlayer {
     this.video.src = URL.createObjectURL(this.ms);
     this.ms.addEventListener('sourceopen', () => this.open(), { once: true });
     this.gotLive = false; clearTimeout(this.watch);
-    this.watch = setTimeout(() => { if (!this.gotLive && !this.stopped) this.fail(); }, 15000);
+    const watchdog = () => { if (this.gotLive || this.stopped) return; if (document.hidden) { this.watch = setTimeout(watchdog, 5000); return; } this.fail(); };
+    this.watch = setTimeout(watchdog, 15000);   // onglet caché : le navigateur ralentit tout, on n'en conclut pas à une panne
   }
   open() {
     const ws = this.ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/live/mse/api/ws?src=' + encodeURIComponent(this.src));
@@ -1245,15 +1246,37 @@ function subOf(cam) {
 }
 function mountPlayer(host, cam, mode, setState, h, src, hdImg) {
   host.querySelectorAll(':scope > video, :scope > img').forEach((n) => n.remove());
+  host.classList.remove('fallback');
   const mkImg = () => { const img = document.createElement('img'); img.alt = ''; host.prepend(img); return new ImagePlayer(img, cam, setState, h, hdImg); };
   if (mode === 'video' && MS) {
-    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.autoplay = true; host.prepend(v);
-    let p;
-    p = new MSEPlayer(v, src || cam, (st) => {
-      if (st === 'fail') { p.stop(); v.remove(); holder.p = mkImg(); return; }
-      setState(st);
-    });
-    const holder = { p, stop() { this.p.stop(); } };
+    // Si la vidéo échoue, on affiche les images de secours (1 par seconde) mais on retente la vidéo
+    // régulièrement (30 s, puis jusqu'à 2 min) au lieu de rester en images pour toute la session.
+    const holder = { p: null, fb: null, tries: 0, timer: null, stopped: false,
+      stop() { this.stopped = true; clearTimeout(this.timer); if (this.p) this.p.stop(); if (this.fb) this.fb.stop(); } };
+    const startVideo = () => {
+      const vid = document.createElement('video'); vid.muted = true; vid.playsInline = true; vid.autoplay = true; host.prepend(vid);
+      const p = new MSEPlayer(vid, src || cam, (st) => {
+        if (holder.stopped || holder.p !== p) return;
+        if (st === 'fail') {
+          p.stop(); vid.remove(); host.classList.add('fallback');
+          if (!holder.fb) holder.fb = mkImg();   // images de secours, gardées affichées pendant les nouveaux essais
+          const wait = Math.min(120000, 30000 * (1 + holder.tries++));
+          holder.timer = setTimeout(function again() {
+            if (holder.stopped) return;
+            if (document.hidden) { holder.timer = setTimeout(again, 5000); return; }
+            startVideo();
+          }, wait);
+          return;
+        }
+        if (st === 'live') {
+          holder.tries = 0; host.classList.remove('fallback');
+          if (holder.fb) { holder.fb.stop(); holder.fb = null; host.querySelectorAll(':scope > img').forEach((n) => n.remove()); }
+        } else if (holder.fb) return;   // nouvel essai en cours : la tuile garde ses images et son état
+        setState(st);
+      });
+      holder.p = p;
+    };
+    startVideo();
     return holder;
   }
   const holder = { p: mkImg(), stop() { this.p.stop(); } };
@@ -1500,7 +1523,8 @@ setInterval(() => {
       VINFO[t.id] = { w: v.videoWidth, h: v.videoHeight, fps, lag, low: !!low, at: Date.now() };
       box.innerHTML = esc(txt) + (lost > 0.1 ? ' · <span class="warn">' + Math.round(lost * 100) + ' % perdues</span>' : '');
     } else if (img && img.naturalWidth) {
-      box.textContent = img.naturalWidth + '×' + img.naturalHeight + ' · image de détection · 1/s';
+      if (t.stage.classList.contains('fallback')) box.innerHTML = '<span class="warn">vidéo indisponible · images 1/s · nouvel essai sous peu</span>';
+      else box.textContent = img.naturalWidth + '×' + img.naturalHeight + ' · image de détection · 1/s';
       VINFO[t.id] = { w: img.naturalWidth, h: img.naturalHeight, img: true, at: Date.now() };
     } else box.textContent = '';
   });
