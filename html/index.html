@@ -56,6 +56,7 @@ a.btn{color:inherit;text-decoration:none}
 .help input{min-height:36px;padding:0 10px;border-radius:8px;border:1px solid #3A434C;background:var(--bg);width:160px}
 .chip{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #3A434C;background:var(--bg);font-size:12px;font-weight:600;cursor:pointer}
 #grid{display:grid;gap:8px;grid-auto-flow:dense}
+#grid.auto .tile{height:auto!important;min-height:0}
 #editBar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:25;display:none;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:rgba(14,17,20,.94);backdrop-filter:blur(6px);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.5);flex-direction:column;align-items:stretch;width:max-content;max-width:calc(100vw - 40px)}
 .app.r-live.editing #editBar{display:flex}
 #editBar .ebRow{display:flex;gap:8px;align-items:center;white-space:nowrap;justify-content:center;flex-wrap:wrap}
@@ -632,7 +633,7 @@ a[data-route][hidden]{display:none!important}
           <button data-mode="video" title="Vidéo en direct, pleine définition (bouton HD de chaque tuile pour réduire)">Vidéo</button><button data-mode="image" title="Une image par seconde, celle de la détection de Frigate (basse définition) — plus léger">Images</button>
         </div>
         <div class="seg" role="group" aria-label="Cadrage">
-          <button id="fillBtn" aria-pressed="false" title="Remplit chaque tuile quitte à rogner les bords ; sinon l'image est affichée en entier">Remplir</button>
+          <button id="autoBtn" aria-pressed="false" title="Disposition automatique : les caméras de la vue prennent toute la place de l'écran, sans défilement (sur cet appareil)">Auto</button><button id="fillBtn" aria-pressed="false" title="Remplit chaque tuile quitte à rogner les bords ; sinon l'image est affichée en entier">Remplir</button>
         </div>
         <button class="btn editonly" id="fitBtn" title="Donne à chaque tuile de la vue le format de sa caméra, en gardant sa largeur">Ajuster aux formats</button>
         <div class="seg editonly" role="group" aria-label="Finesse de la grille" id="cols"><span class="lbl">Grille</span></div>
@@ -1167,7 +1168,7 @@ let remoteReady = false, pushT = null;
 const lkey = () => KEY + (ME.user ? ':' + ME.user : '');
 const syncable = () => !ME.guest && (!!ME.user || !ME.auth);
 // Propres à chaque écran (non partagés) : vue affichée, mode vigie, mise en avant, menu, mode vidéo/images…
-const LOCAL_KEYS = ['current', 'rotate', 'spot', 'nav', 'mode', 'mmode', 'mcols', 'fill', 'bars', 'sd', 'cmode', 'mcmode', 'fmode'];
+const LOCAL_KEYS = ['current', 'rotate', 'spot', 'nav', 'mode', 'mmode', 'mcols', 'fill', 'auto', 'bars', 'sd', 'cmode', 'mcmode', 'fmode'];
 const shared = (o) => { const c = Object.assign({}, o); LOCAL_KEYS.forEach((k) => { delete c[k]; }); return c; };
 function pushLayout(keep) {
   clearTimeout(pushT); pushT = null;
@@ -1707,8 +1708,43 @@ function measure() {
     rowH = Math.max(200, Math.min(w / ratio(one), window.innerHeight - top - 16));
     grid.style.gridAutoRows = rowH.toFixed(2) + 'px'; grid.style.backgroundSize = ''; return;
   }
+  grid.classList.toggle('auto', autoOn());
+  if (autoOn()) { autoPlace(v); return; }
+  grid.style.gridTemplateRows = '';
   grid.style.backgroundSize = (colW + GAP).toFixed(2) + 'px ' + (rowH + GAP).toFixed(2) + 'px';
   placeScreenLine();
+}
+// ---------- disposition automatique ----------
+// Toutes les caméras affichées, dans l'ordre de la vue, en une grille régulière qui occupe exactement la
+// hauteur libre de l'écran. On essaie chaque nombre de colonnes et on garde celui qui montre le plus
+// d'image (format de chaque caméra pris en compte) ; une dernière rangée incomplète est centrée.
+const autoOn = () => !!(S && S.auto) && !editing && !MQ.matches;
+function autoPlace(v) {
+  const ids = shownIds(v).sort(byPos(v)), n = ids.length; if (!n) return;
+  const W = grid.clientWidth || 1000;
+  const top = grid.getBoundingClientRect().top + (document.scrollingElement ? document.scrollingElement.scrollTop : 0);
+  const main = grid.closest('main') || grid.parentElement;
+  let padB = parseFloat(getComputedStyle(main).paddingBottom) || 12;
+  // ce qui suit la grille dans la page (barre d'édition…) compte aussi
+  for (let e = grid.nextElementSibling; e; e = e.nextElementSibling) if (e.offsetParent && getComputedStyle(e).position !== 'fixed') padB += e.offsetHeight;
+  const H = Math.max(160, window.innerHeight - top - padB);
+  let best = null;
+  for (let c = 1; c <= n; c++) {
+    const r = Math.ceil(n / c); if (c > 1 && (c - 1) * r >= n) continue;   // même nombre de rangées avec moins de colonnes : déjà essayé
+    const cw = (W - GAP * (c - 1)) / c, ch = (H - GAP * (r - 1)) / r; if (cw < 40 || ch < 30) continue;
+    const seen = ids.reduce((a, id) => { const ar = ratio(id); return a + Math.min(cw, ch * ar) * Math.min(ch, cw / ar); }, 0);
+    if (!best || seen > best.seen + 1) best = { c, r, seen };
+  }
+  if (!best) best = { c: Math.ceil(Math.sqrt(n)), r: Math.ceil(n / Math.ceil(Math.sqrt(n))) };
+  const { c, r } = best, last = n - c * (r - 1);
+  grid.style.gridTemplateColumns = 'repeat(' + (2 * c) + ', minmax(0, 1fr))';
+  grid.style.gridTemplateRows = 'repeat(' + r + ', ' + ((H - GAP * (r - 1)) / r).toFixed(2) + 'px)';
+  grid.style.gridAutoRows = ''; grid.style.backgroundSize = '';
+  ids.forEach((id, i) => {
+    const el = tiles[id] && tiles[id].el; if (!el) return;
+    const row = Math.floor(i / c), col = i % c, off = row === r - 1 ? c - last : 0;
+    el.style.gridColumn = (1 + 2 * col + off) + ' / span 2'; el.style.gridRow = (row + 1) + ' / span 1';
+  });
 }
 // Où s'arrêtera l'écran en plein écran : la grille y sera plus large (toute la largeur de l'écran),
 // donc tout grandit dans le même rapport ; on ramène le bas de l'écran à l'échelle d'aujourd'hui
@@ -1754,6 +1790,7 @@ function layout() {
   renderViews(); renderCols(); renderHidden();
   document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === curMode())));
   grid.classList.toggle('fill', !!S.fill); $('#fillBtn').setAttribute('aria-pressed', String(!!S.fill));
+  $('#autoBtn').setAttribute('aria-pressed', String(!!S.auto));
   const mc = S.mcols || 1; grid.style.setProperty('--mcols', mc);
   document.querySelectorAll('[data-mcols]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.mcols) === mc)));
   app.classList.toggle('nonav', !S.nav);
@@ -4177,6 +4214,7 @@ function shellUpdate() {
 function dockSize() {
   const d = visibleDock(); if (d) app.style.setProperty('--dockH', d.offsetHeight + 'px');
   app.style.setProperty('--hdrH', $('header').offsetHeight + 'px');
+  if (autoOn() && route === 'live') measure();
 }
 function feedItem(r, i, on) {
   const objs = [...new Set((r.data.objects || []).concat(r.data.audio || []))].map(lbl);
@@ -4382,6 +4420,7 @@ async function boot() {
   $('#ebFs').hidden = $('#fsBtn').hidden;
   $('#ebTog').onclick = () => { const m = $('#editBar').classList.toggle('min'); $('#ebTog').setAttribute('aria-label', m ? 'Déplier la barre' : 'Replier la barre'); };
   $('#fillBtn').onclick = () => { S.fill = !S.fill; save(); layout(); };
+  $('#autoBtn').onclick = () => { S.auto = !S.auto; save(); layout(); };
   $('#fitBtn').onclick = () => { fitView(view()); save(); layout(); };
   syncVTiles();
   $('#navBtn').onclick = () => { S.nav = !S.nav; save(); layout(); };
