@@ -62,6 +62,8 @@ def leftovers(s, name):
 
 
 os.makedirs(os.path.join(root, 'en'), exist_ok=True)
+# un style ne doit pas viser un texte traduit
+if re.search(r'\[(aria-label|title|placeholder)', open(os.path.join(root, 'index.html'), encoding='utf-8').read().split('</style>')[0]): problems.append('CSS selects on a translated attribute')
 for name, fn in (('index.html', page), ('login.html', lambda s: snippets(s, en.LOGIN, 'LOGIN'))):
     src = open(os.path.join(root, name), encoding='utf-8', newline='').read()
     out = fn(src); leftovers(out, name)

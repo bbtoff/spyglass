@@ -1,4 +1,7 @@
-# Crédits des images
+# Picture credits / Crédits des images
+
+The screenshots use photos from [Pexels](https://www.pexels.com) under the [Pexels licence](https://www.pexels.com/license/),
+cropped, distorted, dulled and blurred to look like security cameras.
 
 Les captures de la présentation utilisent des photos de [Pexels](https://www.pexels.com), sous la
 [licence Pexels](https://www.pexels.com/license/) (utilisation et modification gratuites). Elles ont été recadrées,

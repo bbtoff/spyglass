@@ -5,201 +5,152 @@
 <h1 align="center">Spyglass for Frigate</h1>
 
 <p align="center">
-  <b>Une interface alternative pour <a href="https://frigate.video">Frigate NVR</a></b><br>
-  Une grille de caméras qu'on dispose comme on veut, le zoom dans l'image, les notifications sur le téléphone,
-  une vraie version smartphone, et des comptes avec des droits par fonction et par caméra.
+  <b>A viewing interface for <a href="https://frigate.video">Frigate NVR</a></b><br>
+  A camera grid that fills the screen, zoom inside the picture, phone notifications,
+  a real mobile version, and accounts with per-feature and per-camera rights.
 </p>
 
 <p align="center">
-  <a href="https://github.com/bbtoff/spyglass/actions/workflows/docker.yml"><img src="https://github.com/bbtoff/spyglass/actions/workflows/docker.yml/badge.svg" alt="Image Docker"></a>
+  <a href="https://github.com/bbtoff/spyglass/actions/workflows/docker.yml"><img src="https://github.com/bbtoff/spyglass/actions/workflows/docker.yml/badge.svg" alt="Docker image"></a>
   <img src="https://img.shields.io/badge/Frigate-0.18-blue" alt="Frigate 0.18">
   <img src="https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?logo=docker&logoColor=white" alt="amd64 | arm64">
   <img src="https://img.shields.io/badge/Unraid-template-F15A2C" alt="Unraid">
 </p>
 
-![Le direct : la grille remplit tout l'écran, une caméra virtuelle en bas à droite](docs/live.png)
+<p align="center"><b>English</b> · <a href="README.fr.md">Français</a></p>
 
-## Pourquoi Spyglass ?
+![Live view: the grid fills the whole screen, a virtual camera at the bottom right](docs/en/live.png)
 
-L'interface de Frigate est complète, mais pensée pour configurer et analyser. Spyglass est pensé pour **regarder** :
-une page qui reste ouverte sur un écran, une appli sur le téléphone, et des accès pour la famille ou un voisin
-sans leur donner les clés de Frigate.
+## Why Spyglass?
 
-Spyglass ne remplace pas Frigate : c'est un petit conteneur nginx qui sert la page et relaie l'API de Frigate.
-Rien à installer dans Frigate, rien à modifier dans sa configuration.
+Frigate's interface is complete, but built to configure and analyse. Spyglass is built to **watch**: a page that
+stays open on a screen, an app on your phone, and access for family or a neighbour without handing them the keys
+to Frigate.
 
-## Ce qu'on peut faire
+It does not replace Frigate. It is a small container that serves the page and relays Frigate's API. There is nothing
+to install in Frigate and nothing to change in its configuration. The interface is in **English and French**.
 
-### Une interface qui laisse la place à l'image
+## What it does
 
-L'interface fait le tour de l'écran en panneaux de verre dépoli : bandeau en haut, navigation à gauche,
-derniers événements à droite, frise de relecture en bas. Tout reste en place pour cliquer sans viser,
-et tout s'escamote quand on veut seulement regarder :
+### An interface that steps aside
 
-- **Tout cacher** : le bouton en haut à droite (ou la touche **H**) fait glisser les panneaux hors de l'écran ; le bouton *Interface* les ramène
-- **Panneau Événements** : la flèche en haut du panneau (ou la touche **E**) le range, une languette sur le bord droit le fait revenir ; la grille reprend la place
-- La barre de chaque caméra apparaît au survol et se retire quand la souris ne bouge plus
+- **Hide everything**: the button at the top right (or the **H** key) slides the panels off screen
+- **Events panel**: the arrow (or the **E** key) tucks it away and the grid takes the room
+- Each camera's bar appears on hover and leaves when the mouse stops moving
 
-| Interface cachée | Panneau Événements rangé |
+| Controls hidden | Events panel tucked away |
 |---|---|
-| ![Interface cachée](docs/bars-off.png) | ![Panneau Événements rangé](docs/feed-off.png) |
+| ![Controls hidden](docs/en/bars-off.png) | ![Events panel tucked away](docs/en/feed-off.png) |
 
-### Une grille qui remplit l'écran… ou qu'on dispose soi-même
+### A grid that fills the screen, or that you arrange yourself
 
-- **Auto** : les caméras de la vue occupent tout l'écran, sans défilement **ni bande noire**. Chaque tuile prend
-  le format de sa caméra et Spyglass choisit la répartition en rangées (ou en colonnes) qui tombe au plus près de
-  l'écran ; le petit écart restant est rattrapé en rognant à peine les bords. Tout se recalcule quand la fenêtre
-  change de taille ou qu'on range un panneau.
-- **Placement libre** (bouton *Disposition*) : on attrape une tuile et on la pose où l'on veut, on la redimensionne
-  par n'importe quel bord ; grille de 6 à 48 colonnes, modèles prêts à l'emploi
-- Des **vues** (« Tout », « Nuit », « Extérieur »…) **enregistrées avec le compte** : on les retrouve sur tous les navigateurs
-- **Gestes** : double-clic (ou double-tap) sur une tuile pour l'ouvrir en grand, double-clic pour revenir ;
-  **clic droit ou appui long** pour le menu de la tuile
-- **Lien kiosque** pour une tablette au mur ou une télé : la vue en plein écran, sans menu, écran toujours allumé
-- **Son** par caméra, **interphone** sur les caméras équipées d'un haut-parleur, **pavé de commande** des caméras motorisées
-- Les caméras qui détectent quelque chose s'entourent en orange, avec l'objet détecté
+- **Auto**: the cameras fill the screen, with no scrolling and **no black bars**. Each tile keeps the aspect ratio of
+  its camera; the small leftover is absorbed by cropping the edges very slightly.
+- **Free placement** (*Layout* button): drop a tile anywhere, resize it by any edge, on a 6 to 48 column grid, with templates
+- **Views** (“All”, “Night”, “Outside”…) saved **with your account**, so you find them on every browser
+- Double-click a tile to open it full size, **right-click or long-press** for its menu
+- **Kiosk link** for a wall tablet or a TV: the view full screen, no menus, screen always on
+- **Sound**, two-way **intercom**, and **PTZ** controls, per camera
 
-Le **menu d'une tuile** règle chaque caméra séparément : vidéo en direct ou une image par seconde, **qualité**
-(pleine définition par défaut, ou flux léger `camera_sub` de go2rtc), incrustation (PiP), barre de la tuile,
-plein écran, et création d'une caméra virtuelle. Une incrustation discrète indique ce qu'on regarde
-(`1920×1080 · 20 i/s · retard 0,4 s`).
+A tile's menu sets each camera separately: live video or one snapshot per second, **quality** (full resolution, or the
+light `camera_sub` go2rtc stream), picture-in-picture, and virtual cameras. A discreet overlay shows what you are
+really watching (`1920×1080 · 20 fps · delay 0.4 s`).
 
-![Le menu d'une tuile](docs/tile-menu.png)
+![A tile's menu](docs/en/tile-menu.png)
 
-### Caméras virtuelles
+### Virtual cameras
 
-Un cadrage d'une caméra, ajouté à la grille **comme une caméra à part** : la porte d'entrée vue par la caméra
-de l'allée, la boîte aux lettres, le portail…
+A crop of a camera, added to the grid **as its own camera**: the front door seen by the driveway camera, the mailbox,
+the gate. Zoom in, choose *Create a virtual camera*, adjust it on the tile and confirm. It then behaves like any other
+camera: alerts, full view, playback with the same crop.
 
-- menu de la tuile → *Créer une caméra virtuelle* (reprend le zoom en cours), ou bouton *+ Caméra virtuelle*
-  dans la vue en grand une fois zoomé ;
-- *Modifier le cadrage* : molette et glisser directement sur la tuile, puis *Valider* ; le reste du temps le cadrage est verrouillé ;
-- elle s'utilise comme les autres : vidéo ou images, son, alertes de sa caméra, vue en grand déjà cadrée,
-  relecture sous la grille avec le même cadrage ; renommer et supprimer depuis son menu.
+![Framing a virtual camera](docs/en/vcam.png)
 
-Le cadrage est enregistré avec le compte et reste juste quelle que soit la taille de la tuile.
+### Zoom without leaving the grid
 
-![Cadrer une caméra virtuelle](docs/vcam.png)
+Scroll or pinch to zoom inside a tile, drag to move around, double-click to go back. Picture-in-picture has its own zoom.
 
-### Zoomer sans quitter la grille
+![Zoom inside a tile](docs/en/zoom.png)
 
-Molette ou pincement pour zoomer dans une tuile, glisser pour se déplacer, double-clic pour revenir à 1×.
-L'incrustation (PiP) a **son propre zoom** : la tuile garde la vue d'ensemble et un viseur orange montre la zone
-agrandie dans la PiP ; on le déplace et on le redimensionne directement sur la tuile.
+### See what happened
 
-![Zoom dans une tuile](docs/zoom.png)
+**Under the grid**, the last 24 hours of every camera: hover the timeline and each tile shows its picture at that moment;
+click and they all play together. Jumps of 10 s and 1 min, previous / next event, 1× to 16×, keyboard shortcuts.
 
-### Revoir ce qui s'est passé
+![Replay under the grid](docs/en/grid-replay.png)
 
-**Sous la grille**, la frise des 24 dernières heures de toutes les caméras : au survol, chaque tuile montre son image
-à cet instant (vidéos d'aperçu de Frigate) ; un clic et toutes les caméras rejouent ensemble. Sauts ±10 s / ±1 min,
-événement précédent / suivant, vitesse 1× à 16×, au clavier aussi (← → [ ]). *Direct* revient au temps réel.
-Les boutons ne bougent pas d'un pixel entre le direct et la relecture.
-
-![Revoir sous la grille](docs/grid-replay.png)
-
-Une caméra **en grand** a la même frise, zoomable et qu'on fait glisser quand elle est zoomée.
-
-![Frise dans la vue en grand](docs/live-timeline.png)
-
-| Événements | Lecture |
+| Events | Playback |
 |---|---|
-| ![Événements](docs/events.png) | ![Lecture d'un événement](docs/event-play.png) |
-| Alertes et détections du jour, par caméra, avec « vu / non vu » ; **Cette nuit** : le résumé de 21 h au matin | Lecture, événement précédent / suivant, téléchargement du clip |
+| ![Events](docs/en/events.png) | ![Event playback](docs/en/event-play.png) |
+| Alerts and detections of the day, reviewed or not; **Last night** sums up 9 pm to the morning | Previous / next event, clip download |
 
-![Enregistrements](docs/recordings.png)
+![Recordings](docs/en/recordings.png)
 
-**Enregistrements** s'ouvre sur le dernier événement. Frise de 24 h zoomable avec **aperçu de l'image au survol**,
-sauts de 10 s / 1 min et d'un événement à l'autre (← →, Maj, [ ]), zoom dans la vidéo, lecture de 1× à 16×,
-création d'exports. Les sauts restent fiables même sur une caméra qui n'enregistre qu'au mouvement : on atterrit
-sur de l'image, pas dans un trou.
-
-| Caméras synchronisées | Recherche par période |
+| Synced cameras | Search |
 |---|---|
-| ![Caméras synchronisées](docs/sync.png) | ![Recherche par période](docs/explore.png) |
-| Jusqu'à 4 caméras relues au même instant, pour suivre quelqu'un de l'allée à l'entrée | Du… au…, et une plage horaire : « les nuits, 22 h → 6 h » |
+| ![Synced cameras](docs/en/sync.png) | ![Search by period](docs/en/explore.png) |
+| Up to 4 cameras played back at the same moment | By date, by time of day, or by description: “white truck”, “person with a bag” (Frigate's semantic search) |
 
-**Recherche par description** dans Explorer : « camion blanc », « personne avec un sac », « livreur »
-(recherche sémantique de Frigate).
+### Keep watch
 
-### Surveiller
+- **Watch mode**: the views cycle by themselves and the screen stays on
+- **Spotlight**: the camera that spots a person or a vehicle goes full size for a few seconds
+- **Phone notifications** with the picture, per camera, per schedule, or only when the house is in **away mode**
+  (driven by Home Assistant), and a **night summary** every morning
+- **A page that runs for days**: if a camera's video drops, the tile shows snapshots and retries on its own
 
-- **Mode vigie** : les vues défilent toutes seules (10 s à 1 min), ou les caméras en grand s'il n'y a qu'une vue ;
-  l'écran reste allumé. Idéal pour une tablette au mur.
-- **Mise en avant automatique** : quand une caméra repère une personne ou un véhicule, elle passe en grand
-  quelques secondes, puis la grille revient.
-- **Notifications sur le téléphone** avec la photo, réglables par caméra, par horaire, ou seulement quand la maison
-  est en **mode absent** (piloté par Home Assistant), et un **résumé de la nuit** chaque matin.
-- **Une page qui tient des jours** : si la vidéo d'une caméra se coupe (réseau, veille du PC), la tuile passe en
-  images le temps qu'il faut et retente la vidéo toute seule.
+### Blur before sharing
 
-### Flouter avant de partager
+The **blur editor** hides faces and plates in an export before you send it: draw an area, let it track the subject, or
+start from automatic suggestions. Everything is computed in the container; the original is never changed.
 
-Avant d'envoyer un export à quelqu'un, l'**éditeur de floutage** permet de masquer les visages et les plaques :
+![Blur editor](docs/editor.png)
 
-- on trace une zone (rectangle ou ellipse) directement sur la vidéo, avec un aperçu du flou ;
-- on avance dans la vidéo et on déplace la zone : chaque déplacement crée un point clé et la zone glisse
-  toute seule entre deux points ; **« Suivre la zone »** fait ce travail automatiquement ;
-- **« Proposer automatiquement »** repère les têtes, les visages et les plaques : on garde, on ajuste, on supprime ;
-- la vidéo floutée se calcule dans le conteneur, sans le son, et se télécharge depuis l'écran Exports.
+How to use it: [docs/BLURRING.md](docs/BLURRING.md).
 
-![Éditeur de floutage](docs/editor.png)
+### On the phone
 
-Mode d'emploi, points clés et suivi : [docs/FLOUTAGE.md](docs/FLOUTAGE.md).
+Tabs at the bottom, a one or two column grid, snapshots by default to save mobile data. It installs on the home screen like an app.
 
-### Sur le téléphone
+<p align="center"><img src="docs/en/mobile-duo.png" width="560" alt="Spyglass on a phone"></p>
 
-Une barre d'onglets en bas, une grille en 1 ou 2 colonnes, des images par défaut pour ménager la 4G,
-la frise de relecture sous la grille, la vidéo en plein écran d'un geste. S'installe sur l'écran d'accueil comme une appli.
-Sur une tablette tenue en hauteur, chaque vue a sa propre disposition « portrait » qui remplit l'écran.
+### Accounts and rights
 
-<p align="center"><img src="docs/mobile-duo.png" width="560" alt="Spyglass sur smartphone"></p>
+Each account has its allowed features and visible cameras. Rights are enforced **by the server**, not just hidden in the page.
 
-### Des comptes et des droits
+- **Temporary access**: a link valid for a few hours or days, limited to some cameras, that you can revoke at any time
+- **Sign-in log**, **camera availability** over 7 days, **backup** and restore of the settings
 
-Une vraie page de connexion, des mots de passe hachés, et pour chaque compte : les fonctions autorisées
-(direct, événements, enregistrements, exports, système…) et les caméras visibles. Les droits sont appliqués
-**par le serveur**, pas seulement masqués dans la page.
-
-Pour les administrateurs :
-
-- **Accès temporaires** : un lien valable quelques heures ou jours, limité à certaines caméras et fonctions, révocable à tout moment.
-- **Journal des connexions** : connexions réussies et échouées, liens ouverts, avec l'adresse IP et l'appareil.
-- **Disponibilité des caméras** sur 7 jours, relevée chaque minute, avec les coupures simultanées (signe d'un souci réseau ou d'alimentation).
-- **Sauvegarde** des réglages (comptes, droits, dispositions, notifications) en un fichier, et restauration.
-
-| Accès temporaires et journal | Disponibilité des caméras |
+| Temporary access and log | Camera availability |
 |---|---|
-| ![Accès temporaires et journal](docs/guests-journal.png) | ![Disponibilité des caméras](docs/availability.png) |
+| ![Temporary access and log](docs/en/guests-journal.png) | ![Camera availability](docs/en/availability.png) |
 
-| Comptes | Système |
+| Accounts | System |
 |---|---|
-| ![Comptes](docs/accounts.png) | ![Système](docs/system.png) |
+| ![Accounts](docs/en/accounts.png) | ![System](docs/en/system.png) |
 
-## Installer
-
-Spyglass est une image Docker (amd64 et arm64) : `ghcr.io/bbtoff/spyglass:latest`. Il suffit de lui indiquer l'adresse
-de Frigate.
+## Install
 
 ```sh
 docker run -d --name spyglass -p 8097:80 \
-  -v /chemin/vers/spyglass:/config \
+  -v /path/to/spyglass:/config \
   -e FRIGATE_URL=http://192.168.0.2:5000 \
-  -e SPYGLASS_USER=admin -e SPYGLASS_PASSWORD=change-moi \
+  -e SPYGLASS_USER=admin -e SPYGLASS_PASSWORD=change-me \
   --restart unless-stopped ghcr.io/bbtoff/spyglass:latest
 ```
 
-Puis ouvrir `http://<serveur>:8097` et se connecter. Sur Unraid, un template est fourni.
+Then open `http://<server>:8097` and sign in. An Unraid template is provided.
 
-**➜ Installation sur Unraid, configuration, comptes, accès depuis Internet, mise à jour et dépannage :
+**➜ Unraid, Docker Compose, configuration, access from the Internet, updates and troubleshooting:
 [docs/INSTALLATION.md](docs/INSTALLATION.md)**
 
-## Bon à savoir
+## Good to know
 
-- Spyglass ne modifie rien dans Frigate et n'enregistre aucune vidéo : il affiche ce que Frigate enregistre.
-- Les vues et les caméras virtuelles sont enregistrées avec le compte ; la vue affichée, le mode vigie, *Auto*, *Remplir*, la qualité par caméra et le panneau Événements restent propres à chaque écran.
-- Vous utilisiez **Vigie** ? C'est le même projet sous un nouveau nom : voir [Passer de Vigie à Spyglass](docs/INSTALLATION.md#passer-de-vigie-à-spyglass).
-- Les prochaines améliorations prévues sont dans [TODO.md](TODO.md).
+- Spyglass changes nothing in Frigate and records nothing: it shows what Frigate records.
+- It is a personal project, developed with the help of Claude (Anthropic's AI). It is tested daily on one Unraid server
+  with 9 cameras and Frigate 0.18; feedback from other setups is welcome in the *Issues*.
+- Before exposing it to the Internet, read [the recommendations](docs/INSTALLATION.md#access-from-the-internet) and
+  [SECURITY.md](SECURITY.md).
 
-<sub>Spyglass n’est pas lié au projet Frigate ; « Frigate » est une marque de Frigate, Inc. Les images des caméras des captures sont des photos libres de
-[Pexels](https://www.pexels.com/license/) (voir [docs/CREDITS.md](docs/CREDITS.md)), retouchées pour imiter une caméra de surveillance.</sub>
+<sub>Spyglass is not affiliated with the Frigate project; “Frigate” is a trademark of Frigate, Inc. The camera pictures in the
+screenshots are free photos from [Pexels](https://www.pexels.com/license/) (see [docs/CREDITS.md](docs/CREDITS.md)), edited to look like security cameras.</sub>
