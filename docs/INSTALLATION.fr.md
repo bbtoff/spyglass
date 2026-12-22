@@ -37,6 +37,9 @@ depuis Internet, la mise à jour et le dépannage. Pour découvrir l'outil, voir
 
 ## Installation sur Unraid
 
+**Le plus simple** : onglet **Apps**, chercher « Spyglass », **Install**, puis reprendre à l'étape 3.
+Pour une installation à la main :
+
 1. Copier le fichier [`templates/spyglass.xml`](../templates/spyglass.xml) dans
    `/boot/config/plugins/dockerMan/templates-user/`
    (partage `flash` → `config/plugins/dockerMan/templates-user`).

@@ -29,6 +29,8 @@
 
 ## Unraid
 
+**Easiest**: **Apps** tab, search for “Spyglass”, **Install**, then go to step 3. To install by hand:
+
 1. Copy [`templates/spyglass.xml`](../templates/spyglass.xml) to `/boot/config/plugins/dockerMan/templates-user/`.
 2. **Docker** → **Add Container** → choose the **Spyglass** template.
 3. Fill in **FRIGATE_URL** (e.g. `http://192.168.0.2:5000`), **SPYGLASS_USER** and **SPYGLASS_PASSWORD** (the first

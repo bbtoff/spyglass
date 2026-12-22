@@ -13,8 +13,13 @@
   <Category>Security: HomeAutomation:</Category>
   <WebUI>http://[IP]:[PORT:80]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/bbtoff/spyglass/main/templates/spyglass.xml</TemplateURL>
-  <ReadMe>https://github.com/bbtoff/spyglass/blob/main/docs/INSTALLATION.md</ReadMe>
+  <ReadMe>https://github.com/bbtoff/spyglass/blob/main/docs/UNRAID.md</ReadMe>
   <Icon>https://raw.githubusercontent.com/bbtoff/spyglass/main/html/icon-512.png</Icon>
+  <Screenshot>https://raw.githubusercontent.com/bbtoff/spyglass/main/docs/en/live.png</Screenshot>
+  <Screenshot>https://raw.githubusercontent.com/bbtoff/spyglass/main/docs/en/vcam.png</Screenshot>
+  <Screenshot>https://raw.githubusercontent.com/bbtoff/spyglass/main/docs/en/sync.png</Screenshot>
+  <Screenshot>https://raw.githubusercontent.com/bbtoff/spyglass/main/docs/en/events.png</Screenshot>
+  <Screenshot>https://raw.githubusercontent.com/bbtoff/spyglass/main/docs/en/mobile-duo.png</Screenshot>
   <ExtraParams/>
   <PostArgs/>
   <CPUset/>
