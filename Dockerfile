@@ -1,5 +1,5 @@
 # Branche stable, avec ses correctifs de sécurité (l'image est aussi reconstruite chaque semaine)
-FROM nginx:1.30
+FROM nginx:1.31
 
 LABEL org.opencontainers.image.title="Spyglass for Frigate" \
       org.opencontainers.image.description="Alternative viewing interface for Frigate NVR" \
