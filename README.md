@@ -148,7 +148,8 @@ Then open `http://<server>:8097` and sign in. An Unraid template is provided.
 
 - Spyglass changes nothing in Frigate and records nothing: it shows what Frigate records.
 - It is a personal project, developed with the help of Claude (Anthropic's AI). It is tested daily on one Unraid server
-  with 9 cameras and Frigate 0.18; feedback from other setups is welcome in the *Issues*.
+  with 9 cameras and Frigate 0.18; feedback from other setups is welcome in the
+  [Issues](https://github.com/bbtoff/spyglass/issues) or, for Unraid, in the [forum support thread](https://forums.unraid.net/topic/201698-support-spyglass-for-frigate/).
 - Before exposing it to the Internet, read [the recommendations](docs/INSTALLATION.md#access-from-the-internet) and
   [SECURITY.md](SECURITY.md).
 

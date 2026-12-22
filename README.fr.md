@@ -201,7 +201,7 @@ Puis ouvrir `http://<serveur>:8097` et se connecter. Sur Unraid, un template est
 - Spyglass ne modifie rien dans Frigate et n'enregistre aucune vidéo : il affiche ce que Frigate enregistre.
 - Les vues et les caméras virtuelles sont enregistrées avec le compte ; la vue affichée, le mode vigie, *Auto*, *Remplir*, la qualité par caméra et le panneau Événements restent propres à chaque écran.
 - Vous utilisiez **Vigie** ? C'est le même projet sous un nouveau nom : voir [Passer de Vigie à Spyglass](docs/INSTALLATION.fr.md#passer-de-vigie-à-spyglass).
-- C'est un projet personnel, développé avec l'aide de Claude (l'IA d'Anthropic) et testé au quotidien sur un serveur Unraid avec 9 caméras.
+- C'est un projet personnel, développé avec l'aide de Claude (l'IA d'Anthropic) et testé au quotidien sur un serveur Unraid avec 9 caméras. Questions et retours : [Issues](https://github.com/bbtoff/spyglass/issues) ou [sujet d'aide du forum Unraid](https://forums.unraid.net/topic/201698-support-spyglass-for-frigate/).
 - Avant de l'exposer sur Internet, lire [les recommandations](docs/INSTALLATION.fr.md#accès-depuis-internet) et [SECURITY.md](SECURITY.md).
 
 ## Licence
