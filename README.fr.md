@@ -204,5 +204,9 @@ Puis ouvrir `http://<serveur>:8097` et se connecter. Sur Unraid, un template est
 - C'est un projet personnel, développé avec l'aide de Claude (l'IA d'Anthropic) et testé au quotidien sur un serveur Unraid avec 9 caméras.
 - Avant de l'exposer sur Internet, lire [les recommandations](docs/INSTALLATION.fr.md#accès-depuis-internet) et [SECURITY.md](SECURITY.md).
 
+## Licence
+
+Spyglass est publié sous [licence MIT](LICENSE). Les composants de l'image Docker gardent la leur : voir [docs/CREDITS.md](docs/CREDITS.md).
+
 <sub>Spyglass n’est pas lié au projet Frigate ; « Frigate » est une marque de Frigate, Inc. Les images des caméras des captures sont des photos libres de
 [Pexels](https://www.pexels.com/license/) (voir [docs/CREDITS.md](docs/CREDITS.md)), retouchées pour imiter une caméra de surveillance.</sub>

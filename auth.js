@@ -188,7 +188,7 @@ function allowedRequest(r, rights) {
   const playback = has('events') || has('recordings') || has('explore');
   const guest = !!rights.guest, account = !guest;
   // flux go2rtc d'une caméra : son nom exact ou sa version basse définition (« entree », « entree_sub »).
-  // Pas de préfixe libre : « chalet_2 » commence par « chalet_ » mais c'est une autre caméra.
+  // Pas de préfixe libre : « garage_2 » commence par « garage_ » mais c'est une autre caméra.
   const streamOk = (st) => /^[A-Za-z0-9_-]{1,64}$/.test(st) && (!restricted || rights.cameras.some((c) => st === c || st === c + '_sub'));
   let m;
 

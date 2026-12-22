@@ -152,5 +152,9 @@ Then open `http://<server>:8097` and sign in. An Unraid template is provided.
 - Before exposing it to the Internet, read [the recommendations](docs/INSTALLATION.md#access-from-the-internet) and
   [SECURITY.md](SECURITY.md).
 
+## License
+
+Spyglass is released under the [MIT license](LICENSE). Components of the Docker image keep their own: see [docs/CREDITS.md](docs/CREDITS.md).
+
 <sub>Spyglass is not affiliated with the Frigate project; “Frigate” is a trademark of Frigate, Inc. The camera pictures in the
 screenshots are free photos from [Pexels](https://www.pexels.com/license/) (see [docs/CREDITS.md](docs/CREDITS.md)), edited to look like security cameras.</sub>
