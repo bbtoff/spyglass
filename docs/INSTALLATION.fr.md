@@ -310,7 +310,8 @@ Spyglass peut être exposé derrière un reverse proxy HTTPS (Nginx Proxy Manage
 ## Mise à jour et sauvegarde
 
 - **Unraid** : onglet Docker → *Check for updates* → *Apply update* (ou *Force Update* sur le conteneur).
-  L'étiquette `:latest` suit chaque version validée par les tests automatiques.
+  L'étiquette `:latest` est la dernière version publiée, reconstruite chaque semaine avec les correctifs de sécurité de nginx.
+  `:dev` suit le développement : plus récente, mais moins éprouvée.
 - **Docker** : `docker pull ghcr.io/bbtoff/spyglass:latest` puis recréer le conteneur
   (`docker compose up -d` avec Compose).
 - **Sauvegarde** : **Système → Réglages → Télécharger une sauvegarde** (comptes, droits, accès temporaires,

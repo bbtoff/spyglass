@@ -214,7 +214,8 @@ Spyglass can sit behind an HTTPS reverse proxy (Nginx Proxy Manager, Traefik, Ca
 
 - **Unraid**: Docker tab → *Check for updates* → *Apply update*.
 - **Docker**: `docker pull ghcr.io/bbtoff/spyglass:latest`, then recreate the container.
-- `:latest` follows every change that passed the automatic tests; for a fixed version, use a number such as `:1.2.0`.
+- `:latest` is the last published version, rebuilt every week with the nginx security fixes. For a fixed version, use a number
+  such as `:1.2.0`. `:dev` follows development: newer, but less tested.
 - **Backup**: **System → Settings → Download a backup**. It contains password hashes and guest links: keep it private.
 
 ## Troubleshooting
