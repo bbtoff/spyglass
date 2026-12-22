@@ -11,6 +11,8 @@ __RESOLVER__
 
 # 10 tentatives de connexion par minute et par adresse IP
 limit_req_zone $binary_remote_addr zone=vigie_login:1m rate=10r/m;
+# et 60 par minute en tout : un visiteur du réseau local peut inventer son adresse (X-Forwarded-For), pas contourner celle-ci
+limit_req_zone $server_port zone=vigie_login_all:1m rate=60r/m;
 # Home Assistant (mode absent / présent) : son propre compteur, sans gêner la connexion
 limit_req_zone $binary_remote_addr zone=vigie_hook:1m rate=30r/m;
 limit_req_zone $binary_remote_addr zone=vigie_admin:1m rate=60r/m;
@@ -55,6 +57,7 @@ __REALIP__
     }
     location = /auth/login {
         limit_req zone=vigie_login burst=5 nodelay;
+        limit_req zone=vigie_login_all burst=30 nodelay;
         limit_req_status 429;
         client_max_body_size 4k;
         client_body_buffer_size 4k;
@@ -79,6 +82,7 @@ __REALIP__
     }
     # Lien d'accès temporaire : même limite que la connexion (jetons impossibles à deviner, mais on freine)
     location ~ ^/g/[A-Za-z0-9_-]+$ {
+        access_log off;   # l'adresse contient le jeton : elle ne doit pas finir dans les journaux
         limit_req zone=vigie_login burst=5 nodelay;
         limit_req_status 429;
         js_content auth.guestOpen;
@@ -110,7 +114,7 @@ __REALIP__
     }
 
     # Réponses qui listent des caméras : filtrées selon les droits du compte
-    location ~ ^/api/(config|exports|stats|recordings/storage)$ {
+    location ~ ^/api/(config|exports|stats|recordings/storage|go2rtc/streams/[A-Za-z0-9_-]+)$ {
         auth_request /auth/check;
         proxy_pass __FRIGATE_URL__;
         proxy_http_version 1.1;
@@ -202,6 +206,8 @@ __REALIP__
         proxy_http_version 1.1;
         proxy_set_header X-Vigie-User "";
         proxy_set_header X-Vigie-Role "";
+        proxy_set_header X-Vigie-Cams "";
+        proxy_set_header X-Vigie-Features "";
         proxy_set_header X-Vigie-Auth "";
         proxy_set_header Cookie "";
         client_max_body_size 4k;

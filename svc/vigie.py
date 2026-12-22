@@ -19,7 +19,7 @@ Données : /config/vigie (dispositions, abonnements, clés).
 """
 import base64
 import datetime
-import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -181,14 +181,41 @@ def encrypt(sub, payload):
     return salt + struct.pack('>IB', 4096, len(as_pub)) + as_pub + body
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    # l'adresse d'un abonnement est fournie par le navigateur du visiteur : ne pas la laisser nous renvoyer ailleurs
+    def redirect_request(self, *a):
+        return None
+
+
+PUSHER = urllib.request.build_opener(NoRedirect)
+
+
+def public_https(url):
+    """Vrai si l'adresse est en https et mène à Internet (jamais au serveur lui-même ni au réseau local)."""
+    try:
+        u = urllib.parse.urlsplit(url)
+        if u.scheme != 'https' or not u.hostname or u.username or u.password:
+            return False
+        ips = {a[4][0] for a in socket.getaddrinfo(u.hostname, u.port or 443, type=socket.SOCK_STREAM)}
+        return bool(ips) and all(ipaddress.ip_address(i.split('%')[0]).is_global for i in ips)
+    except (OSError, ValueError):
+        return False
+
+
 def send_push(sub, msg, ttl=3600):
     """Envoie une notification ; renvoie False si l'abonnement n'existe plus (à supprimer)."""
-    data = encrypt(sub, json.dumps(msg).encode())
+    if not public_https(sub['endpoint']):
+        print('spyglass: notification ignorée : adresse non publique ou introuvable', flush=True)
+        return True
+    try:
+        data = encrypt(sub, json.dumps(msg).encode())
+    except Exception:   # clés inutilisables : abonnement à supprimer, sans gêner les autres
+        return False
     req = urllib.request.Request(sub['endpoint'], data=data, method='POST', headers={
         'TTL': str(ttl), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
         'Urgency': 'high', 'Authorization': vapid_header(sub['endpoint'])})
     try:
-        urllib.request.urlopen(req, timeout=15).read()
+        PUSHER.open(req, timeout=15).read(65536)
         return True
     except urllib.error.HTTPError as e:
         if e.code in (404, 410):
@@ -277,7 +304,10 @@ def watcher():
                     cams_cfg = frigate('/api/config').get('cameras', {})
                 except Exception:
                     cams_cfg = {}
-            notify_review(rv, cams_cfg)
+            try:
+                notify_review(rv, cams_cfg)
+            except Exception as e:   # un événement inattendu ne doit pas arrêter la surveillance
+                print('spyglass: notification : %s' % e, flush=True)
         if items:
             last = max([last] + [x.get('start_time') or 0 for x in items])
         if len(seen) > 2000:
@@ -424,7 +454,7 @@ def restore(b):
         if rel.endswith('.json'):
             json.loads(txt)
     if 'users.conf' in ok:
-        lines = [l for l in ok['users.conf'].splitlines() if l.strip()]
+        lines = [l for l in ok['users.conf'].splitlines() if l.strip() and not l.startswith('#')]
         if not lines or not all(re.match(r'^[A-Za-z0-9._-]{1,64}:pbkdf2-sha256\$\d+\$[0-9a-f]+\$[0-9a-f]+(:(admin|user))?$', l) for l in lines):
             raise ValueError('Liste des comptes invalide.')
         if not any(l.endswith(':admin') or l.count(':') == 1 for l in lines):
@@ -434,8 +464,13 @@ def restore(b):
             p = os.path.join(CONF, rel)
             os.makedirs(os.path.dirname(p), exist_ok=True)
             tmp = p + '.tmp'
-            with open(tmp, 'w') as f:
-                f.write(txt)
+            try:
+                with open(tmp, 'w') as f:
+                    f.write(txt)
+            except PermissionError:   # /config réservé à root (volume Docker) : on réécrit le fichier existant
+                with open(p, 'w') as f:
+                    f.write(txt)
+                continue
             try:
                 os.chmod(tmp, os.stat(p).st_mode & 0o777 if os.path.exists(p) else 0o640)
             except OSError:
@@ -515,13 +550,21 @@ class H(BaseHTTPRequestHandler):
                     keys = sub.get('keys') or {}
                     if not ep.startswith('https://') or len(ep) > 1024 or not keys.get('p256dh') or not keys.get('auth'):
                         return self.j(400, {'error': 'Abonnement invalide.'})
+                    try:
+                        encrypt({'keys': keys}, b'test')
+                    except Exception:
+                        return self.j(400, {'error': 'Abonnement invalide.'})
                     prefs = clean_prefs(b.get('prefs'))
                     with lock:
                         all_s = [s for s in subs() if s['endpoint'] != ep]
+                        # 20 appareils par compte : un compte ne peut pas évincer les abonnements des autres
+                        mine = [s for s in all_s if s['user'] == w['user']]
+                        old = {s['endpoint'] for s in mine[:max(0, len(mine) - 19)]}
+                        all_s = [s for s in all_s if s['endpoint'] not in old]
                         all_s.append({'endpoint': ep, 'keys': {'p256dh': str(keys['p256dh'])[:200], 'auth': str(keys['auth'])[:100]},
                                       'user': w['user'], 'prefs': prefs, 'created': int(time.time()),
                                       'device': str(b.get('device') or '')[:80]})
-                        save_subs(all_s[-200:])
+                        save_subs(all_s)
                     return self.j(200, {'ok': True, 'prefs': prefs})
                 if path == '/push/subscribe' and method == 'DELETE':
                     ep = str(self.body().get('endpoint') or '')
@@ -603,7 +646,7 @@ class H(BaseHTTPRequestHandler):
         auth = self.headers.get('Authorization') or ''
         tok = auth[7:].strip() if auth.lower().startswith('bearer ') else ''
         p = presence()
-        if not tok or not secrets.compare_digest(tok, p['token']):
+        if not tok or not secrets.compare_digest(tok.encode('utf-8', 'replace'), p['token'].encode()):
             return self.j(401, {'error': 'Jeton invalide.'})
         try:
             st = self.body(4096).get('state')

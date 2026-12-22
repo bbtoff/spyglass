@@ -2,27 +2,36 @@ name: Image Docker
 
 on:
   push:
-    branches: [main]
+    branches: [main, v1]     # v1 : tests seulement, rien n'est publié
     tags: ['v*']
+  pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * 1'     # chaque lundi : reconstruction avec les derniers correctifs de l'image nginx
 
 permissions:
   contents: read
-  packages: write
+
+env:
+  PUBLISH: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
           fetch-depth: 0   # étiquettes nécessaires au numéro de version
 
-      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130   # v3
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f   # v3
 
-      - uses: docker/login-action@v3
+      - if: env.PUBLISH == 'true'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9   # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -30,10 +39,12 @@ jobs:
 
       # Test de bout en bout avant publication : démarrage, redirection, connexion, session
       - name: Construire l'image de test
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8   # v6
         with:
           context: .
           load: true
+          pull: true
+          no-cache: ${{ github.event_name == 'schedule' }}
           tags: vigie:test
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -167,6 +178,18 @@ jobs:
           [ "$(code -b jar localhost:8080/api/config)" = 401 ] || { echo "session non invalidée"; exit 1; }
           echo "Tous les tests de connexion sont passés."
 
+      # Droits par caméra, requêtes d'autres sites, réponses filtrées… avec un faux Frigate qui note ce qui l'atteint
+      - name: Tests de sécurité
+        run: |
+          set -e
+          python3 tests/mock_frigate.py 9555 &
+          docker run -d --name vigie-sec -p 8081:80 --add-host=host.docker.internal:host-gateway \
+            -e FRIGATE_URL=http://host.docker.internal:9555 -e SPYGLASS_USER=admin -e SPYGLASS_PASSWORD=motdepasse-admin vigie:test
+          for i in $(seq 1 20); do curl -sf localhost:8081/healthz >/dev/null && break; sleep 1; done
+          trap "docker logs vigie-sec 2>&1 | tail -40" EXIT
+          docker exec vigie-sec nginx -v
+          python3 tests/security.py http://localhost:8081 admin motdepasse-admin http://localhost:9555
+
       # Numéro de version affiché dans l'interface : l'étiquette (1.1.0), ou la dernière étiquette
       # suivie du nombre de modifications depuis (1.1.0+3.abc1234) pour une image de la branche principale
       - id: ver
@@ -178,7 +201,7 @@ jobs:
           echo "version=$v" >> "$GITHUB_OUTPUT"; echo "Version : $v"
 
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051   # v5
         with:
           # spyglass ; vigie (ancien nom) reste publié pour les installations existantes
           images: |
@@ -190,11 +213,13 @@ jobs:
             type=semver,pattern={{major}}
             type=sha,format=short
 
-      - uses: docker/build-push-action@v6
+      - if: env.PUBLISH == 'true'
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8   # v6
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
+          pull: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: VIGIE_VERSION=${{ steps.ver.outputs.version }}

@@ -1524,19 +1524,19 @@ function makeTile(id) {
       '<span class="dot"></span><span class="name"></span><span class="tag"></span>' +
       '<span class="acts">' +
         '<button class="zl" hidden title="Revenir à 1×"></button>' +
-        '<button class="act txtb modeb" aria-label="Vidéo ou images pour ' + names[id] + '"></button>' +
-        '<button class="act hdb" hidden aria-pressed="true" aria-label="Pleine définition pour ' + names[id] + '" title="Pleine définition — cliquer pour réduire la qualité">HD</button>' +
-        (PIP_OK ? '<button class="act pipb" aria-label="Incrustation (PiP) de ' + names[id] + '" title="Incrustation (PiP)">' + svg('<rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="12" width="8" height="6" rx="1" fill="currentColor"/>') + '</button>' : '') +
-        '<button class="act sndb" hidden aria-pressed="false" aria-label="Son de ' + names[id] + '" title="Activer le son">' + svg('<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/>') + '</button>' +
-        '<button class="act fsb" aria-label="Plein écran ' + names[id] + '" title="Plein écran">' + svg('<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>') + '</button>' +
-        '<button class="act barb" aria-label="Masquer la barre de ' + names[id] + '" title="Masquer cette barre (un petit bouton dans le coin la fait revenir)">' + svg('<path d="m18 15-6-6-6 6"/>') + '</button>' +
-        '<button class="act moreb" aria-haspopup="menu" aria-label="Réglages de ' + names[id] + '" title="Réglages de la caméra (ou appui long sur la tuile)">' + svg('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>') + '</button>' +
+        '<button class="act txtb modeb" aria-label="Vidéo ou images pour ' + esc(names[id]) + '"></button>' +
+        '<button class="act hdb" hidden aria-pressed="true" aria-label="Pleine définition pour ' + esc(names[id]) + '" title="Pleine définition — cliquer pour réduire la qualité">HD</button>' +
+        (PIP_OK ? '<button class="act pipb" aria-label="Incrustation (PiP) de ' + esc(names[id]) + '" title="Incrustation (PiP)">' + svg('<rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="12" width="8" height="6" rx="1" fill="currentColor"/>') + '</button>' : '') +
+        '<button class="act sndb" hidden aria-pressed="false" aria-label="Son de ' + esc(names[id]) + '" title="Activer le son">' + svg('<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/>') + '</button>' +
+        '<button class="act fsb" aria-label="Plein écran ' + esc(names[id]) + '" title="Plein écran">' + svg('<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>') + '</button>' +
+        '<button class="act barb" aria-label="Masquer la barre de ' + esc(names[id]) + '" title="Masquer cette barre (un petit bouton dans le coin la fait revenir)">' + svg('<path d="m18 15-6-6-6 6"/>') + '</button>' +
+        '<button class="act moreb" aria-haspopup="menu" aria-label="Réglages de ' + esc(names[id]) + '" title="Réglages de la caméra (ou appui long sur la tuile)">' + svg('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>') + '</button>' +
       '</span>' +
       '<span class="dims mono"></span>' +
-      '<button class="mini hide" aria-label="Masquer ' + names[id] + '">' + svg('<path d="M17.9 17.9A10 10 0 0 1 12 20c-7 0-10-8-10-8a18 18 0 0 1 4.1-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 10 8 10 8a18 18 0 0 1-2.2 3.2M1 1l22 22"/>') + '</button>' +
+      '<button class="mini hide" aria-label="Masquer ' + esc(names[id]) + '">' + svg('<path d="M17.9 17.9A10 10 0 0 1 12 20c-7 0-10-8-10-8a18 18 0 0 1 4.1-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 10 8 10 8a18 18 0 0 1-2.2 3.2M1 1l22 22"/>') + '</button>' +
     '</div>' +
     '<span class="vinfo" aria-hidden="true"></span>' +
-    '<button class="barshow" aria-label="Afficher la barre de ' + names[id] + '" title="Afficher la barre">' + svg('<path d="m6 9 6 6 6-6"/>') + '</button>' +
+    '<button class="barshow" aria-label="Afficher la barre de ' + esc(names[id]) + '" title="Afficher la barre">' + svg('<path d="m6 9 6 6 6-6"/>') + '</button>' +
     ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se'].map((d) => '<span class="rz' + (d.length > 1 ? ' c' : '') + '" data-d="' + d + '" title="Redimensionner (Maj : sans garder le format)"></span>').join('');
   el.querySelector('.name').textContent = names[id];
   const msg = el.querySelector('.msg');

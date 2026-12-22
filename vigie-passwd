@@ -9,9 +9,11 @@
 # Sans terminal (script), le mot de passe est lu sur l'entrée standard.
 set -e
 USERS=/config/users.conf
-ITER=210000
+ITER=600000
+umask 077
 
 usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+has_user() { awk -F: -v n="$1" '$1 == n { f = 1 } END { exit !f }' "$USERS"; }
 valid_name() { printf '%s' "$1" | grep -Eq '^[A-Za-z0-9._-]{1,64}$'; }
 
 touch "$USERS"
@@ -20,7 +22,8 @@ chmod 660 "$USERS"
 
 remove_user() {
   tmp="$USERS.tmp.$$"
-  grep -v "^$1:" "$USERS" > "$tmp" || true
+  # comparaison exacte : dans un motif grep, le point de « jean.d » désignerait aussi « jeanxd »
+  awk -F: -v n="$1" '$1 != n' "$USERS" > "$tmp"
   cat "$tmp" > "$USERS"; rm -f "$tmp"
 }
 
@@ -32,7 +35,7 @@ case "${1:-}" in
     exit 0 ;;
   --delete)
     name="${2:-}"; valid_name "$name" || { echo "Nom invalide." >&2; exit 1; }
-    grep -q "^$name:" "$USERS" || { echo "Le compte \"$name\" n'existe pas." >&2; exit 1; }
+    has_user "$name" || { echo "Le compte \"$name\" n'existe pas." >&2; exit 1; }
     remove_user "$name"; echo "Compte \"$name\" supprimé (ses sessions sont fermées)."
     exit 0 ;;
 esac
@@ -62,9 +65,9 @@ hash=$(openssl kdf -keylen 32 -kdfopt digest:SHA256 -kdfopt "hexpass:$hexpass" -
 unset p1 p2 hexpass
 [ "${#hash}" -eq 64 ] || { echo "Erreur de calcul de l'empreinte." >&2; exit 1; }
 
-existed=0; grep -q "^$name:" "$USERS" && existed=1
+existed=0; has_user "$name" && existed=1
 if [ -z "$role" ]; then
-  role=$(grep "^$name:" "$USERS" | head -1 | cut -d: -f3)
+  role=$(awk -F: -v n="$name" '$1 == n { print $3; exit }' "$USERS")
   [ "$role" = "user" ] || role=admin
 fi
 remove_user "$name"

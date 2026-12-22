@@ -1,7 +1,8 @@
-FROM nginx:1.27
+# Branche stable, avec ses correctifs de sécurité (l'image est aussi reconstruite chaque semaine)
+FROM nginx:1.30
 
 LABEL org.opencontainers.image.title="Spyglass for Frigate" \
-      org.opencontainers.image.description="Interface alternative pour Frigate NVR : grille de caméras personnalisable" \
+      org.opencontainers.image.description="Alternative viewing interface for Frigate NVR" \
       net.unraid.docker.webui="http://[IP]:[PORT:80]/"
 
 ARG VIGIE_VERSION=dev
@@ -21,24 +22,25 @@ RUN apt-get update \
  && sed -i '1i load_module modules/ngx_http_js_module.so;' /etc/nginx/nginx.conf \
  && rm -f /etc/nginx/conf.d/default.conf /usr/share/nginx/html/*
 
+# Tout ce qui est téléchargé est vérifié par son empreinte : un fichier modifié à la source arrête la construction.
 # Modèles de détection (OpenCV Model Zoo) : visages (YuNet), objets (YOLOX), texte (PP-OCRv3)
-ADD https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx /opt/vigie/models/
-ADD https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/object_detection_yolox/object_detection_yolox_2022nov.onnx /opt/vigie/models/
-ADD https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/text_detection_ppocr/text_detection_en_ppocrv3_2023may.onnx /opt/vigie/models/
+ADD --checksum=sha256:8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4 https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx /opt/vigie/models/
+ADD --checksum=sha256:c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063 https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/object_detection_yolox/object_detection_yolox_2022nov.onnx /opt/vigie/models/
+ADD --checksum=sha256:03f550c6b406fda8bf54bd8327815f6c7e2edd98cea02348c93d879254366587 https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/text_detection_ppocr/text_detection_en_ppocrv3_2023may.onnx /opt/vigie/models/
 COPY blur/ /opt/vigie/blur/
 COPY 41-vigie-blur.sh /docker-entrypoint.d/41-vigie-blur.sh
 # Service local : dispositions, notifications (Web Push), maison, caméras motorisées, sauvegarde
 COPY svc/ /opt/vigie/svc/
 COPY 42-vigie-svc.sh /docker-entrypoint.d/42-vigie-svc.sh
 
-COPY default.conf.in auth.js headers.conf /etc/vigie/
+COPY default.conf.in auth.js headers.conf.in /etc/vigie/
 COPY 40-vigie.sh /docker-entrypoint.d/40-vigie.sh
 COPY vigie-passwd /usr/local/bin/vigie-passwd
 # même outil sous son nouveau nom
 RUN ln -s vigie-passwd /usr/local/bin/spyglass-passwd
 COPY html/ /usr/share/nginx/html/
 # Lecteur HLS pour les enregistrements et les événements
-ADD https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js /usr/share/nginx/html/hls.min.js
+ADD --checksum=sha256:99a4302fc2142d36c221ab34a88a0804efe1f4670b4420da8e2a712f4f77d85a https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js /usr/share/nginx/html/hls.min.js
 RUN chmod 755 /docker-entrypoint.d/40-vigie.sh /docker-entrypoint.d/41-vigie-blur.sh /docker-entrypoint.d/42-vigie-svc.sh /usr/local/bin/vigie-passwd \
  && chmod 644 /opt/vigie/models/* /opt/vigie/blur/* /opt/vigie/svc/* \
  && python3 -c "import cryptography; print('cryptography', cryptography.__version__)" \

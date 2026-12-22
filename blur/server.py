@@ -70,6 +70,11 @@ def save(jobs):
     os.replace(tmp, DB)
 
 
+def public(job):
+    """La demande telle que montrée au navigateur : sans l'adresse interne de Frigate."""
+    return {k: v for k, v in job.items() if k != 'src'}
+
+
 def update(jid, **kw):
     with lock:
         jobs = load()
@@ -184,7 +189,7 @@ class H(BaseHTTPRequestHandler):
             return
         if self.path.split('?')[0] == '/jobs':
             with lock:
-                self.j(200, {'jobs': [j for j in reversed(load()) if j.get('kind') != 'detect']})
+                self.j(200, {'jobs': [public(j) for j in reversed(load()) if j.get('kind') != 'detect']})
             return
         m = re.match(r'^/detect/([a-f0-9]{12})$', self.path)
         if m:
@@ -366,7 +371,7 @@ class H(BaseHTTPRequestHandler):
                     pass
             save(jobs)
         wake.set()
-        self.j(200, {'ok': True, 'job': job})
+        self.j(200, {'ok': True, 'job': public(job)})
 
     def do_DELETE(self):
         m = re.match(r'^/jobs/([a-f0-9]{12})$', self.path)

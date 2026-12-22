@@ -27,7 +27,11 @@ const NAME_RE = /^[A-Za-z0-9._-]{1,64}$/;
 const FEATURES = ['live', 'events', 'recordings', 'explore', 'exports', 'export_manage', 'system', 'control'];
 const DEFAULT_USER_FEATURES = ['live', 'events', 'recordings', 'explore', 'exports'];
 // Empreinte factice : on calcule quand même un PBKDF2 pour un compte inconnu (temps constant)
-const DUMMY = { iter: 210000, salt: '00112233445566778899aabbccddeeff', hash: '0'.repeat(64) };
+const ITER = 600000;   // recommandation OWASP pour PBKDF2-SHA256 ; les anciennes empreintes sont refaites à la connexion
+const DUMMY = { iter: ITER, salt: '00112233445566778899aabbccddeeff', hash: '0'.repeat(64) };
+
+// Lecture d'une entrée par son nom : jamais les propriétés héritées (« constructor », « __proto__ »…)
+function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined; }
 
 // ---------- stockage ----------
 function readUsers() {
@@ -86,10 +90,10 @@ function journal(r, ev, user, extra) {
 function rightsOf(name, role, perms) {
   if (role === 'admin') return { admin: true, features: FEATURES.slice(), cameras: [] };
   if (role === 'guest') {
-    const g = readGuests()[name.slice(1)] || {};
+    const g = own(readGuests(), name.slice(1)) || {};
     return { admin: false, features: (g.features || []).filter((f) => GUEST_FEATURES.includes(f)), cameras: (g.cameras || []).filter((c) => NAME_RE.test(c)) };
   }
-  const p = (perms || readPerms())[name] || {};
+  const p = own(perms || readPerms(), name) || {};
   const features = Array.isArray(p.features) ? p.features.filter((f) => FEATURES.includes(f)) : DEFAULT_USER_FEATURES.slice();
   const cameras = Array.isArray(p.cameras) ? p.cameras.filter((c) => NAME_RE.test(c)) : [];
   return { admin: false, features, cameras };
@@ -109,7 +113,7 @@ async function pbkdf2(pass, saltHex, iter) {
 }
 async function makeHash(pass) {
   const salt = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('hex');
-  const iter = 210000;
+  const iter = ITER;
   const hash = await pbkdf2(pass, salt, iter);
   return { iter, salt, hash };
 }
@@ -122,19 +126,20 @@ function session(r) {
   const c = r.headersIn.Cookie || '';
   const m = c.match(/(?:^|;\s*)vigie_session=([^;]+)/);
   if (!m) return null;
+  // « nom.expiration.signature », découpé par la fin : un nom de compte peut contenir des points
   const p = m[1].split('.');
-  if (p.length !== 3) return null;
-  const name = p[0], exp = p[1], sig = p[2];
+  if (p.length < 3) return null;
+  const sig = p.pop(), exp = p.pop(), name = p.join('.');
   if (!/^\d{1,12}$/.test(exp) || Number(exp) < Date.now() / 1000) return null;
   if (/^~[a-z0-9]{8}$/.test(name)) {
     // Accès temporaire : valable tant que le lien existe et n'a pas expiré
-    const g = readGuests()[name.slice(1)];
+    const g = own(readGuests(), name.slice(1));
     if (!g || g.exp < Date.now() / 1000) return null;
     if (!same(sig, sign(r, name + '.' + exp + '.' + g.token.slice(0, 16)))) return null;
     return { name, exp: Number(exp), role: 'guest', label: g.label };
   }
   if (!NAME_RE.test(name)) return null;
-  const u = readUsers()[name];
+  const u = own(readUsers(), name);
   if (!u) return null;
   if (!same(sig, sign(r, name + '.' + exp + '.' + u.hash.slice(0, 16)))) return null;
   return { name, exp: Number(exp), role: u.role };
@@ -153,6 +158,8 @@ function sameOrigin(r) {
   const h = (o.match(/^https?:\/\/([^/]+)$/) || [])[1];
   return !!h && h === (r.headersIn['X-Forwarded-Host'] || r.headersIn.Host);
 }
+// Demande lancée par la page d'un autre site (ou d'un autre sous-domaine) : le navigateur l'indique lui-même
+function foreignPage(r) { const f = r.headersIn['Sec-Fetch-Site']; return f === 'cross-site' || f === 'same-site'; }
 function authOff(r) { return r.variables.vigie_auth === 'off'; }
 
 // ---------- contrôle d'accès des requêtes vers Frigate ----------
@@ -166,7 +173,9 @@ function allowedRequest(r, rights) {
   let path = qi < 0 ? uri : uri.slice(0, qi);
   try { path = decodeURIComponent(path); } catch (e) { return false; }
   if (path.indexOf('..') >= 0) return false;
-  const query = qs.parse(qi < 0 ? '' : uri.slice(qi + 1));
+  // maxKeys: 0 = tous les paramètres. Avec la limite par défaut (1000), un paramètre « cameras » placé après
+  // 1000 autres échappait au contrôle alors que Frigate, lui, le lisait.
+  const query = qs.parse(qi < 0 ? '' : uri.slice(qi + 1), '&', '=', { maxKeys: 0 });
   const has = (f) => rights.features.includes(f);
   const restricted = rights.cameras.length > 0;
   const camOk = (c) => !restricted || rights.cameras.includes(c);
@@ -190,7 +199,7 @@ function allowedRequest(r, rights) {
     if (path === '/vigie/push/subscribe') return notif && (method === 'POST' || method === 'DELETE');
     if (path === '/vigie/push/prefs') return notif && (method === 'GET' || method === 'PUT');
     if (path === '/vigie/push/test') return notif && method === 'POST';
-    if (path === '/vigie/presence') return method === 'GET' || (method === 'PUT' && rights.admin);
+    if (path === '/vigie/presence') return (account && method === 'GET') || (method === 'PUT' && rights.admin);
     if (path === '/vigie/presence/options') return method === 'PUT' && rights.admin;
     if (path === '/vigie/presence/token') return (method === 'GET' || method === 'POST') && rights.admin;
     if ((m = path.match(/^\/vigie\/ptz\/([A-Za-z0-9_-]+)$/))) return method === 'POST' && has('control') && camOk(m[1]);
@@ -203,7 +212,11 @@ function allowedRequest(r, rights) {
     if (path === '/api/version' || path === '/api/config' || path === '/api/stats') return true;   // réponses filtrées
     if (path === '/api/recordings/storage') return has('system');
     if (path === '/api/events') return (has('explore') || has('live') || has('events')) && camsParamOk();
-    if (path.match(/^\/api\/events\/[A-Za-z0-9._-]+\/(thumbnail\.webp|snapshot\.jpg|clip\.mp4)$/)) return has('explore') || has('events');
+    if ((m = path.match(/^\/api\/events\/([A-Za-z0-9._-]+)\/(thumbnail\.webp|snapshot\.jpg|clip\.mp4)$/))) {
+      // l'adresse ne dit pas de quelle caméra il s'agit : pour un compte limité, check() le demande à Frigate
+      if (!(has('explore') || has('events'))) return false;
+      return restricted ? { event: m[1] } : true;
+    }
     if (path === '/api/review' || path === '/api/review/summary') return has('events') && camsParamOk();
     if (path === '/api/events/search') return (has('explore') || has('events')) && camsParamOk();
     if ((m = path.match(/^\/api\/([A-Za-z0-9_-]+)\/ptz\/info$/))) return has('live') && camOk(m[1]);
@@ -223,7 +236,7 @@ function allowedRequest(r, rights) {
     if ((m = path.match(/^\/api\/([A-Za-z0-9_-]+)\/start\/[\d.]+\/end\/[\d.]+\/clip\.mp4$/))) return playback && camOk(m[1]);
     if ((m = path.match(/^\/vod\/([A-Za-z0-9_-]+)\/start\/[\d.]+\/end\/[\d.]+\/[A-Za-z0-9._-]+$/))) return playback && camOk(m[1]);
     if (path === '/live/mse/api/ws') return has('live') && streamOk(String(query.src || ''));
-    if ((m = path.match(/^\/clips\/review\/thumb-([A-Za-z0-9_]+)-\d[\d.]*-[A-Za-z0-9]+\.webp$/))) return has('events') && camOk(m[1]);
+    if ((m = path.match(/^\/clips\/review\/thumb-([A-Za-z0-9_-]+)-\d[\d.]*-[A-Za-z0-9]+\.webp$/))) return has('events') && camOk(m[1]);
     if ((m = path.match(/^\/clips\/export\/([A-Za-z0-9_-]+)\.webp$/))) {
       const f = m[1];
       return has('exports') && (!restricted || rights.cameras.some((c) => new RegExp('^' + escRe(c) + '_[a-z0-9]+$').test(f)));
@@ -260,18 +273,32 @@ function allowedRequest(r, rights) {
   return false;
 }
 
+// Caméra d'un événement, demandée à Frigate (null si inconnue ou si Frigate ne répond pas)
+async function eventCamera(id) {
+  try {
+    const res = await ngx.fetch(fs.readFileSync(FRIGATE_URL_FILE, 'utf8').trim() + '/api/events/' + encodeURIComponent(id), { method: 'GET', max_response_body_size: 1048576 });
+    if (!res.ok) return null;
+    const ev = await res.json();
+    return String(ev.camera || '') || null;
+  } catch (e) { return null; }
+}
+
 // auth_request : 204 = autorisé, 401 = pas de session, 403 = droits insuffisants
-function check(r) {
-  if (authOff(r)) { r.return(204); return; }
-  const s = session(r);
+async function check(r) {
+  const off = authOff(r);
+  const s = off ? { name: '', role: 'admin' } : session(r);
   if (!s) { r.return(401); return; }
   // Écritures (export, suppression…) : refuser une requête venue d'un autre site
   if (!sameOrigin(r)) { r.return(403); return; }
+  // Flux vidéo (WebSocket) : le navigateur n'applique pas la politique de même origine, on le fait ici
+  if (r.headersIn.Upgrade && foreignPage(r)) { r.return(403); return; }
   // Administrateurs compris : seules les fonctions de Frigate utilisées par l'interface sont relayées
-  // (pas de modification de configuration, de redémarrage, etc. depuis Internet)
+  // (pas de modification de configuration, de redémarrage, etc. depuis Internet), même sans connexion obligatoire
   const rights = rightsOf(s.name, s.role);
   rights.guest = s.role === 'guest';
-  r.return(allowedRequest(r, rights) ? 204 : 403);
+  let ok = allowedRequest(r, rights);
+  if (ok && ok.event) { const c = await eventCamera(ok.event); ok = !!c && rights.cameras.includes(c); }
+  r.return(ok ? 204 : 403);
 }
 
 // Identité du compte transmise au service local (js_set, évalué dans la requête elle-même ;
@@ -296,6 +323,7 @@ function sessionCheck(r) {
 // ---------- filtrage des réponses qui listent des caméras ----------
 let BUF = '';
 function headerFilter(r) {
+  BUF = '';   // selon le moteur, le contexte peut resservir pour une autre requête
   const s = authOff(r) ? null : session(r);
   if (s && s.role !== 'admin') { delete r.headersOut['Content-Length']; delete r.headersOut['ETag']; }
 }
@@ -326,8 +354,13 @@ function bodyFilter(r, data, flags) {
         out = JSON.stringify({ service: { version: o.service && o.service.version } });
       } else {
         const camsS = {}; Object.keys(o.cameras || {}).forEach((k) => { if (ok(k)) camsS[k] = o.cameras[k]; });
-        o.cameras = camsS; out = JSON.stringify(o);
+        o.cameras = camsS;
+        delete o.cpu_usages;   // lignes de commande : adresses et noms de toutes les caméras
+        out = JSON.stringify(o);
       }
+    } else if (path.indexOf('/api/go2rtc/streams/') === 0) {
+      // seulement la liste des pistes (son, interphone), sans l'adresse des caméras ni celle des spectateurs
+      out = JSON.stringify({ producers: (o.producers || []).map((p) => ({ medias: p.medias || [] })) });
     } else if (path === '/api/recordings/storage') {
       const st = {}; Object.keys(o).forEach((k) => { if (ok(k)) st[k] = o[k]; }); out = JSON.stringify(st);
     }
@@ -340,12 +373,14 @@ function safeNext(n) { return (typeof n === 'string' && /^\/(?!\/)[^\s\\]*$/.tes
 
 async function login(r) {
   if (r.method !== 'POST') { r.return(405); return; }
+  if (foreignPage(r)) { r.return(403); return; }
   const q = qs.parse(r.requestText || '');
   const name = String(q.user || '').trim();
   const pass = String(q.password || '');
   const next = safeNext(q.next);
   const remember = q.remember === '1';
-  const u = NAME_RE.test(name) ? readUsers()[name] : null;
+  const all = readUsers();
+  const u = NAME_RE.test(name) ? own(all, name) : null;
   const rec = u || DUMMY;
   let ok = false;
   try {
@@ -353,7 +388,7 @@ async function login(r) {
     ok = same(h, rec.hash) && !!u && pass.length > 0;
   } catch (e) { ok = false; }
   if (!ok) {
-    r.error('vigie: échec de connexion pour "' + name.slice(0, 64) + '" depuis ' + r.remoteAddress);
+    r.error('vigie: échec de connexion pour "' + name.slice(0, 64).replace(/[^A-Za-z0-9._@ -]/g, '?') + '" depuis ' + r.remoteAddress);
     journal(r, 'login_fail', name);
     await sleep(700);
     r.return(303, '/login.html?e=1');
@@ -361,7 +396,12 @@ async function login(r) {
   }
   const ttl = remember ? 30 * 86400 : 12 * 3600;
   const exp = Math.floor(Date.now() / 1000) + ttl;
-  r.headersOut['Set-Cookie'] = cookieFor(r, name, exp, u.hash, remember);
+  // Empreinte calculée avec un ancien réglage : on la refait plus solide, sans rien demander
+  let hash = u.hash;
+  if (u.iter < ITER) {
+    try { const h = await makeHash(pass); u.iter = h.iter; u.salt = h.salt; u.hash = h.hash; writeUsers(all); hash = h.hash; } catch (e) { hash = rec.hash; }
+  }
+  r.headersOut['Set-Cookie'] = cookieFor(r, name, exp, hash, remember);
   r.headersOut['Cache-Control'] = 'no-store';
   r.log('vigie: connexion de "' + name + '" depuis ' + r.remoteAddress);
   journal(r, 'login', name, { remember });
@@ -432,7 +472,7 @@ async function users(r) {
   if (!isAdmin && !(action === 'password' && self)) { json(r, 403, { error: 'Réservé aux administrateurs.' }); return; }
 
   if (action === 'create') {
-    if (all[name]) { json(r, 409, { error: 'Ce compte existe déjà.' }); return; }
+    if (own(all, name)) { json(r, 409, { error: 'Ce compte existe déjà.' }); return; }
     if (pass.length < 8) { json(r, 400, { error: 'Mot de passe trop court (8 caractères minimum).' }); return; }
     const h = await makeHash(pass);
     all[name] = { iter: h.iter, salt: h.salt, hash: h.hash, role };
@@ -447,7 +487,7 @@ async function users(r) {
     json(r, 200, { ok: true });
     return;
   }
-  if (!all[name]) { json(r, 404, { error: 'Compte introuvable.' }); return; }
+  if (!own(all, name)) { json(r, 404, { error: 'Compte introuvable.' }); return; }
 
   if (action === 'password') {
     if (pass.length < 8) { json(r, 400, { error: 'Mot de passe trop court (8 caractères minimum).' }); return; }
@@ -546,7 +586,7 @@ function guests(r) {
   }
   if (q.action === 'revoke') {
     const id = String(q.id || '');
-    if (!all[id]) { json(r, 404, { error: 'Accès introuvable.' }); return; }
+    if (!own(all, id)) { json(r, 404, { error: 'Accès introuvable.' }); return; }
     journal(r, 'guest_revoke', me_.name, { target: all[id].label });
     delete all[id]; writeGuests(all);
     json(r, 200, { ok: true });

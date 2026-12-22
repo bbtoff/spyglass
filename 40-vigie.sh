@@ -38,7 +38,7 @@ chmod 660 "$USERS" "$PERMS" "$GUESTS" "$JOURNAL" "$HISTORY"
 # Clé de signature des sessions (créée une fois, conservée dans /config)
 SECRET_FILE="$CONF/.session-key"
 if [ ! -s "$SECRET_FILE" ]; then
-  head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$SECRET_FILE"
+  (umask 077; head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$SECRET_FILE")
   chmod 600 "$SECRET_FILE"
   echo "spyglass: nouvelle clé de session créée"
 fi
@@ -46,7 +46,7 @@ SECRET=$(cat "$SECRET_FILE")
 
 # Ancienne méthode : SPYGLASS_USER / SPYGLASS_PASSWORD créent le compte s'il n'existe pas encore
 if [ -n "$VIGIE_USER" ] && [ -n "$VIGIE_PASSWORD" ]; then
-  if grep -q "^$VIGIE_USER:" "$USERS"; then
+  if cut -d: -f1 "$USERS" | grep -qxF -- "$VIGIE_USER"; then
     echo "spyglass: le compte \"$VIGIE_USER\" existe déjà ; SPYGLASS_PASSWORD est ignoré (utilise spyglass-passwd pour le changer)"
   else
     printf '%s\n' "$VIGIE_PASSWORD" | vigie-passwd "$VIGIE_USER" >/dev/null && \
@@ -91,6 +91,20 @@ sed -e "s#__FRIGATE_URL__#${FRIGATE_URL}#g" \
     -e "s#__AUTH__#${AUTH}#g" \
     /etc/vigie/default.conf.in > /etc/nginx/conf.d/default.conf
 chmod 640 /etc/nginx/conf.d/default.conf
+
+# Politique de sécurité de la page : seuls nos propres scripts s'exécutent. On autorise l'empreinte exacte de
+# chaque script de index.html et login.html ; un script injecté n'aurait pas la bonne.
+HASHES=$(python3 - <<'PY'
+import base64, hashlib, re
+out = []
+for f in ('index.html', 'login.html'):
+    s = open('/usr/share/nginx/html/' + f, encoding='utf-8', newline='').read()
+    for m in re.finditer(r'<script>(.*?)</script>', s, re.S):
+        out.append("'sha256-" + base64.b64encode(hashlib.sha256(m.group(1).encode()).digest()).decode() + "'")
+print(' '.join(out))
+PY
+)
+sed -e "s#__SCRIPT_HASHES__#${HASHES}#" /etc/vigie/headers.conf.in > /etc/vigie/headers.conf
 
 # Réglages lus par la page (échappement JSON minimal des guillemets et antislashs)
 json() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'; }
