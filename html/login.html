@@ -33,6 +33,7 @@ button:disabled{opacity:.6;cursor:wait}
 .msg.ok{background:#1A2A22;color:#9FE3BF}
 .msg.info{background:#1A2026;color:#C9D1D9}
 .msg code{background:#0E1114;padding:1px 5px;border-radius:4px}
+.lang{min-height:0;background:none;color:#F5A524;font-size:12px;font-weight:600;padding:0;text-decoration:underline}
 .foot{font-size:12px;color:#8A949E;text-align:center}
 [hidden]{display:none!important}
 </style>
@@ -53,7 +54,7 @@ button:disabled{opacity:.6;cursor:wait}
     <input type="hidden" name="next" value="/">
     <button type="submit" id="go">Se connecter</button>
   </form>
-  <p class="foot">Interface alternative pour Frigate</p>
+  <p class="foot">Interface alternative pour Frigate · <button type="button" class="lang" data-lang="en" lang="en">English</button></p>
 </main>
 <script>
 (function () {
@@ -87,6 +88,7 @@ button:disabled{opacity:.6;cursor:wait}
       })
       .catch(function () { b.disabled = false; document.getElementById('eBad').hidden = false; });
   });
+  document.querySelector('[data-lang]').onclick = function () { document.cookie = 'spyglass_lang=' + this.dataset.lang + '; Path=/; Max-Age=31536000; SameSite=Lax'; location.reload(); };
   document.getElementById('user').focus();
 })();
 </script>

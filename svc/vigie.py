@@ -48,6 +48,7 @@ NAME_RE = re.compile(r'^[A-Za-z0-9._-]{1,64}$')
 CAM_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}$')
 PTZ_RE = re.compile(r'^(move_(left|right|up|down)|zoom_(in|out)|stop|preset_[A-Za-z0-9 _.-]{1,40})$')
 lock = threading.Lock()
+LABELS_EN = {'license_plate': 'License plate'}
 LABELS = {'person': 'Personne', 'car': 'Voiture', 'dog': 'Chien', 'cat': 'Chat', 'bicycle': 'Vélo', 'motorcycle': 'Moto',
           'truck': 'Camion', 'bus': 'Bus', 'bird': 'Oiseau', 'package': 'Colis', 'face': 'Visage', 'license_plate': 'Plaque'}
 
@@ -205,7 +206,7 @@ def public_https(url):
 def send_push(sub, msg, ttl=3600):
     """Envoie une notification ; renvoie False si l'abonnement n'existe plus (à supprimer)."""
     if not public_https(sub['endpoint']):
-        print('spyglass: notification ignorée : adresse non publique ou introuvable', flush=True)
+        print('spyglass: notification skipped: address not public or not found', flush=True)
         return True
     try:
         data = encrypt(sub, json.dumps(msg).encode())
@@ -220,10 +221,10 @@ def send_push(sub, msg, ttl=3600):
     except urllib.error.HTTPError as e:
         if e.code in (404, 410):
             return False
-        print('spyglass: notification refusée (%s) %s' % (e.code, e.read()[:200]), flush=True)
+        print('spyglass: notification refused (%s) %s' % (e.code, e.read()[:200]), flush=True)
         return True
     except Exception as e:
-        print('spyglass: notification impossible : %s' % e, flush=True)
+        print('spyglass: notification failed: %s' % e, flush=True)
         return True
 
 
@@ -263,16 +264,16 @@ def frigate(path, timeout=10):
         return json.loads(r.read())
 
 
-def review_text(rv):
+def review_text(rv, en=False):
     d = rv.get('data') or {}
     objs = [o for o in (d.get('objects') or []) if isinstance(o, str)]
     names = []
     for o in objs:
-        n = LABELS.get(o.split('-')[0], o.replace('_', ' ').capitalize())
+        n = (LABELS_EN if en else LABELS).get(o.split('-')[0], o.split('-')[0].replace('_', ' ').capitalize())
         if n not in names:
             names.append(n)
     subl = [s for s in (d.get('sub_labels') or []) if isinstance(s, str)]
-    what = ', '.join(names) or ('Son' if d.get('audio') else 'Mouvement')
+    what = ', '.join(names) or (('Sound' if en else 'Son') if d.get('audio') else ('Motion' if en else 'Mouvement'))
     if subl:
         what += ' (' + ', '.join(subl[:2]) + ')'
     return what
@@ -307,7 +308,7 @@ def watcher():
             try:
                 notify_review(rv, cams_cfg)
             except Exception as e:   # un événement inattendu ne doit pas arrêter la surveillance
-                print('spyglass: notification : %s' % e, flush=True)
+                print('spyglass: notification: %s' % e, flush=True)
         if items:
             last = max([last] + [x.get('start_time') or 0 for x in items])
         if len(seen) > 2000:
@@ -321,8 +322,10 @@ def notify_review(rv, cams_cfg):
     away = presence()['state'] == 'away'
     cam_name = ((cams_cfg.get(cam) or {}).get('friendly_name') or cam.replace('_', ' ').capitalize())
     thumb = os.path.basename(str(rv.get('thumb_path') or ''))
-    msg = {'title': review_text(rv) + ' · ' + cam_name,
-           'body': ('Alerte' if sev == 'alert' else 'Détection') + ' à ' + now.strftime('%H:%M'),
+    def message(en):
+        what = {'fr': ('Alerte', 'Détection', ' à '), 'en': ('Alert', 'Detection', ' at ')}['en' if en else 'fr']
+        return {'title': review_text(rv, en) + ' · ' + cam_name,
+           'body': (what[0] if sev == 'alert' else what[1]) + what[2] + now.strftime('%H:%M'),
            'url': '/#events', 'tag': 'vigie-' + cam,
            'image': ('/clips/review/' + thumb) if re.match(r'^thumb-[A-Za-z0-9_.-]+\.webp$', thumb) else ''}
     with lock:
@@ -346,7 +349,7 @@ def notify_review(rv, cams_cfg):
             continue
         if not in_hours(p, now):
             continue
-        if not send_push(s, msg):
+        if not send_push(s, message(s.get('lang') == 'en')):
             gone.append(s['endpoint'])
     if gone:
         with lock:
@@ -375,9 +378,11 @@ def morning():
             mine = [x for x in items if not rights['cameras'] or x.get('camera') in rights['cameras']]
             a = sum(1 for x in mine if x.get('severity') == 'alert')
             d = len(mine) - a
-            body = ('Rien à signaler.' if not mine else
-                    '%d alerte%s et %d détection%s depuis 21 h.' % (a, 's' if a > 1 else '', d, 's' if d > 1 else ''))
-            send_push(s, {'title': 'Cette nuit', 'body': body, 'url': '/#events?nuit=1', 'tag': 'vigie-nuit'}, ttl=6 * 3600)
+            en = s.get('lang') == 'en'
+            pl = lambda n: 's' if (n != 1 if en else n > 1) else ''
+            body = (('Nothing to report.' if en else 'Rien à signaler.') if not mine else
+                    ('%d alert%s and %d detection%s since 9 pm.' if en else '%d alerte%s et %d détection%s depuis 21 h.') % (a, pl(a), d, pl(d)))
+            send_push(s, {'title': 'Last night' if en else 'Cette nuit', 'body': body, 'url': '/#events?nuit=1', 'tag': 'vigie-nuit'}, ttl=6 * 3600)
         with lock:
             all_s = subs()
             ids = {s['endpoint'] for s in due}
@@ -503,6 +508,9 @@ class H(BaseHTTPRequestHandler):
             raise ValueError('trop gros')
         return json.loads(self.rfile.read(n) or b'{}')
 
+    def lang(self):
+        return 'en' if self.headers.get('X-Vigie-Lang') == 'en' else 'fr'
+
     def who(self):
         u = self.headers.get('X-Vigie-User') or ''
         role = self.headers.get('X-Vigie-Role') or ''
@@ -562,7 +570,7 @@ class H(BaseHTTPRequestHandler):
                         old = {s['endpoint'] for s in mine[:max(0, len(mine) - 19)]}
                         all_s = [s for s in all_s if s['endpoint'] not in old]
                         all_s.append({'endpoint': ep, 'keys': {'p256dh': str(keys['p256dh'])[:200], 'auth': str(keys['auth'])[:100]},
-                                      'user': w['user'], 'prefs': prefs, 'created': int(time.time()),
+                                      'user': w['user'], 'lang': self.lang(), 'prefs': prefs, 'created': int(time.time()),
                                       'device': str(b.get('device') or '')[:80]})
                         save_subs(all_s)
                     return self.j(200, {'ok': True, 'prefs': prefs})
@@ -584,7 +592,7 @@ class H(BaseHTTPRequestHandler):
                         if method == 'PUT':
                             if not s:
                                 return self.j(404, {'error': 'Cet appareil n’est pas abonné.'})
-                            s['prefs'] = clean_prefs(b.get('prefs'))
+                            s['prefs'] = clean_prefs(b.get('prefs')); s['lang'] = self.lang()
                             save_subs(all_s)
                             return self.j(200, {'ok': True, 'prefs': s['prefs']})
                 if path == '/push/test' and method == 'POST':
@@ -592,7 +600,7 @@ class H(BaseHTTPRequestHandler):
                     s = next((x for x in subs() if x['endpoint'] == ep and x['user'] == w['user']), None)
                     if not s:
                         return self.j(404, {'error': 'Cet appareil n’est pas abonné.'})
-                    ok = send_push(s, {'title': 'Spyglass', 'body': 'Les notifications fonctionnent sur cet appareil.', 'url': '/', 'tag': 'vigie-test'})
+                    ok = send_push(s, {'title': 'Spyglass', 'body': 'Notifications work on this device.' if self.lang() == 'en' else 'Les notifications fonctionnent sur cet appareil.', 'url': '/', 'tag': 'vigie-test'})
                     return self.j(200 if ok else 410, {'ok': ok})
             if path == '/presence':
                 if method == 'GET':
@@ -677,7 +685,7 @@ def main():
     try:
         vapid_key()
     except Exception as e:
-        print('spyglass: notifications indisponibles : %s' % e, flush=True)
+        print('spyglass: notifications unavailable: %s' % e, flush=True)
     threading.Thread(target=watcher, daemon=True).start()
     threading.Thread(target=morning, daemon=True).start()
     ThreadingHTTPServer(('127.0.0.1', int(os.environ.get('VIGIE_SVC_PORT', '8098'))), H).serve_forever()

@@ -9,23 +9,24 @@
   <Privileged>false</Privileged>
   <Support/>
   <Project>https://github.com/bbtoff/spyglass</Project>
-  <Overview>Spyglass for Frigate : interface alternative pour Frigate NVR. Grille de caméras à disposer librement, revoir et rechercher, notifications sur le téléphone, accès temporaires, floutage des exports. Comptes et droits dans /config (commande spyglass-passwd).</Overview>
+  <Overview>Spyglass for Frigate: a viewing interface for Frigate NVR, in English and French. A camera grid that fills the screen, virtual cameras, replay of every camera at once, phone notifications, temporary guest links, face and plate blurring before sharing. Accounts and per-camera rights are kept in /config (spyglass-passwd command). Not affiliated with the Frigate project.</Overview>
   <Category>Security: HomeAutomation:</Category>
   <WebUI>http://[IP]:[PORT:80]/</WebUI>
   <TemplateURL/>
-  <Icon>https://raw.githubusercontent.com/yayitazale/unraid-templates/main/frigate.png</Icon>
+  <Icon>https://raw.githubusercontent.com/bbtoff/spyglass/main/html/icon-512.png</Icon>
   <ExtraParams/>
   <PostArgs/>
   <CPUset/>
   <DonateText/>
   <DonateLink/>
   <Requires/>
-  <Config Name="Port web" Target="80" Default="8097" Mode="tcp" Description="Port de l'interface Spyglass" Type="Port" Display="always" Required="true" Mask="false">8097</Config>
-  <Config Name="Configuration" Target="/config" Default="/mnt/user/appdata/spyglass" Mode="rw" Description="Comptes (mots de passe hachés) et clé de session" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/spyglass</Config>
-  <Config Name="FRIGATE_URL" Target="FRIGATE_URL" Default="http://192.168.0.2:5000" Mode="" Description="Adresse de l'API Frigate (port 5000, sans authentification)" Type="Variable" Display="always" Required="true" Mask="false">http://192.168.0.2:5000</Config>
-  <Config Name="SPYGLASS_USER" Target="SPYGLASS_USER" Default="" Mode="" Description="Optionnel : crée ce compte au premier démarrage (sinon : console du conteneur, spyglass-passwd nom)" Type="Variable" Display="always" Required="false" Mask="false"></Config>
-  <Config Name="SPYGLASS_PASSWORD" Target="SPYGLASS_PASSWORD" Default="" Mode="" Description="Optionnel : mot de passe du compte ci-dessus, haché au démarrage. Vide-le ensuite." Type="Variable" Display="always" Required="false" Mask="true"></Config>
-  <Config Name="SPYGLASS_TITLE" Target="SPYGLASS_TITLE" Default="" Mode="" Description="Nom affiché en haut du menu (vide = Spyglass)" Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
-  <Config Name="SPYGLASS_BLUR" Target="SPYGLASS_BLUR" Default="on" Mode="" Description="off : désactive le floutage des exports (éditeur de floutage)" Type="Variable" Display="advanced" Required="false" Mask="false">on</Config>
+  <Config Name="Web port" Target="80" Default="8097" Mode="tcp" Description="Port of the Spyglass interface" Type="Port" Display="always" Required="true" Mask="false">8097</Config>
+  <Config Name="Configuration" Target="/config" Default="/mnt/user/appdata/spyglass" Mode="rw" Description="Accounts (hashed passwords), settings and session key" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/spyglass</Config>
+  <Config Name="FRIGATE_URL" Target="FRIGATE_URL" Default="http://192.168.0.2:5000" Mode="" Description="Address of the Frigate API (port 5000, unauthenticated)" Type="Variable" Display="always" Required="true" Mask="false">http://192.168.0.2:5000</Config>
+  <Config Name="SPYGLASS_USER" Target="SPYGLASS_USER" Default="" Mode="" Description="Optional: creates this account on first start (otherwise: container console, spyglass-passwd name)" Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="SPYGLASS_PASSWORD" Target="SPYGLASS_PASSWORD" Default="" Mode="" Description="Optional: password of the account above, hashed on start. Empty it afterwards." Type="Variable" Display="always" Required="false" Mask="true"></Config>
+  <Config Name="SPYGLASS_TITLE" Target="SPYGLASS_TITLE" Default="" Mode="" Description="Name shown at the top of the menu (empty = Spyglass)" Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="SPYGLASS_LANG" Target="SPYGLASS_LANG" Default="auto" Mode="" Description="Interface language: auto (browser), en or fr" Type="Variable" Display="advanced" Required="false" Mask="false">auto</Config>
+  <Config Name="SPYGLASS_BLUR" Target="SPYGLASS_BLUR" Default="on" Mode="" Description="off: turns the export blur editor off" Type="Variable" Display="advanced" Required="false" Mask="false">on</Config>
   <Config Name="TRUSTED_PROXIES" Target="TRUSTED_PROXIES" Default="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16" Mode="" Description="Reverse proxys dont on croit l'en-tête X-Forwarded-For (adresse réelle des visiteurs)" Type="Variable" Display="advanced" Required="false" Mask="false">10.0.0.0/8,172.16.0.0/12,192.168.0.0/16</Config>
 </Container>

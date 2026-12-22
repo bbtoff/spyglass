@@ -305,6 +305,9 @@ h2{margin:8px 0 0;font-size:16px}
 .whoami a{color:#C9D1D9;text-decoration:underline}
 nav .status{margin-top:0}
 nav .whoami{margin-top:auto}
+.langb{margin-top:auto;align-self:center;background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);font:inherit;font-size:11px;font-weight:700;padding:5px 8px;cursor:pointer}
+.langb:hover{color:var(--accent);border-color:var(--accent)}
+.langb + .whoami{margin-top:0!important}
 .tabbar,.mobileonly{display:none!important}
 @media (max-width: 768px){
   .fbar{padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:6px}
@@ -601,6 +604,7 @@ a[data-route][hidden]{display:none!important}
       <a href="#system" data-route="system"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Système</a>
       <a href="#accounts" data-route="accounts"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Comptes</a>
     </div>
+    <button class="langb" data-lang="en" title="English version" aria-label="Switch to English" lang="en">EN</button>
     <div class="whoami" id="whoami" hidden><span id="whoName"></span><a href="/auth/logout" class="logoutl" title="Se déconnecter" aria-label="Se déconnecter"><svg class="rs" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span class="rl">Se déconnecter</span></a></div>
     <div class="status" aria-live="polite">
       <div><span>Spyglass</span><span id="stVigie" class="mono">…</span></div>
@@ -817,6 +821,10 @@ a[data-route][hidden]{display:none!important}
         </form>
         <p class="note" id="acMineMsg" hidden></p>
       </section>
+      <section class="panel" id="langPanel">
+        <h2>Langue</h2>
+        <div class="formrow"><button type="button" class="btn" data-lang="fr" lang="fr">Français</button><button type="button" class="btn" data-lang="en" lang="en">English</button></div>
+      </section>
       <section class="panel" id="nPanel" hidden>
         <h2>Notifications sur cet appareil <span class="muted" id="nState"></span></h2>
         <p class="muted" id="nHint" style="margin:0"></p>
@@ -1021,6 +1029,9 @@ window.fetch = async (...args) => {
   }
   return r;
 };
+// Messages du serveur : la page anglaise (i18n/build.py) remplit cette table ; une clé finissant par « : » ou « · » est un début de phrase
+const SRV = {};
+const srv = (m) => { m = String(m || ''); if (SRV[m]) return SRV[m]; const k = Object.keys(SRV).find((x) => /[:·] $/.test(x) && m.startsWith(x)); return k ? SRV[k] + m.slice(k.length) : m; };
 const GAP = 8, KEY = 'vigie.layout.v1';
 const MQ = window.matchMedia('(max-width: 768px)');
 const isMobile = () => MQ.matches;
@@ -2821,7 +2832,7 @@ function openPlayer(o) {
   if (o.src) {
     const v = document.createElement('video'); v.controls = true; v.autoplay = true; v.muted = true; v.playsInline = true;
     m.appendChild(v);
-    const unavailable = () => mediaMsg(m, 'Vidéo indisponible : pas d\u2019enregistrement pour ce moment.');
+    const unavailable = () => mediaMsg(m, 'Vidéo indisponible : pas d’enregistrement pour ce moment.');
     plCur = attachVideo(v, o.src, () => {
       if (!o.fallback) { unavailable(); return; }
       mediaMsg(m, 'Préparation de la vidéo…');
@@ -3192,7 +3203,7 @@ function playAt(w, mp4, fresh) {
     moreSegs(cam, REC.segs).then((x) => { if (REC.cam !== cam) return; REC.segs = x.filter((y) => y.start_time < dayEnd(REC.day)); playAt(nearLast(REC.segs, w), mp4, true); });
     return;
   }
-  if (!win) { stopRec('Pas d\u2019enregistrement après ' + fmtTime(w) + '.'); return; }
+  if (!win) { stopRec('Pas d’enregistrement après ' + fmtTime(w) + '.'); return; }
   const { segs, start, end, pos } = win;
   REC.map = buildMap(segs, start, end);
   if (REC.ctl) REC.ctl.destroy();
@@ -3515,7 +3526,7 @@ async function loadBlur() {
       (j.state === 'running' || j.state === 'queued' ? '<span class="blbar"><i style="width:' + (j.progress || 0) + '%"></i></span><span class="mono muted" style="font-size:12px">' + (j.state === 'queued' ? st.queued : Math.round(j.progress || 0) + ' %') + '</span>' :
        j.state === 'done' ? '<span class="lbl2 al">prête</span><span class="muted" style="font-size:12px">' + (j.size ? (j.size / 1048576).toFixed(1) + ' Mo' : '') + (j.seconds ? ' · ' + fmtDur(j.seconds) + ' de calcul' : '') + '</span>' +
          '<button class="btn" data-play style="margin-left:auto">Regarder</button><a class="btn" href="' + f + '?dl=1" download>Télécharger</a>' :
-       '<span class="lbl2">' + st[j.state] + '</span><span class="muted" style="font-size:12px">' + esc(j.error || '') + '</span>') +
+       '<span class="lbl2">' + st[j.state] + '</span><span class="muted" style="font-size:12px">' + esc(srv(j.error)) + '</span>') +
       (canBlur() && j.state !== 'running' ? '<button class="btn danger" data-del' + (j.state === 'done' ? '' : ' style="margin-left:auto"') + '>Supprimer</button>' : '') + '</div>';
   }).join('');
   document.querySelectorAll('#blList .gitem').forEach((it) => {
@@ -3692,7 +3703,7 @@ function wireBlurEditor() {
     $('#bedTrack').disabled = true; $('#bedMsg').textContent = 'Suivi en cours…';
     try {
       const r = await fetch('/blur/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ export: BED.x.id, t, x: b.x, y: b.y, w: b.w, h: b.h }) });
-      const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Erreur ' + r.status);
+      const d = await r.json(); if (!r.ok) throw new Error(srv(d.error) || 'Erreur ' + r.status);
       const ks = d.keys || [];
       if (ks.length > 1) {
         const end = ks[ks.length - 1].t;
@@ -3708,7 +3719,7 @@ function wireBlurEditor() {
     const seq = BED.seq, btn = $('#bedDetect'); btn.disabled = true;
     try {
       const r = await fetch('/blur/detect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ export: BED.x.id }) });
-      const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Erreur ' + r.status);
+      const d = await r.json(); if (!r.ok) throw new Error(srv(d.error) || 'Erreur ' + r.status);
       for (;;) {
         await new Promise((ok) => setTimeout(ok, 2000));
         if (seq !== BED.seq) return;
@@ -3730,7 +3741,7 @@ function wireBlurEditor() {
     $('#bedRender').disabled = true;
     try {
       const r = await fetch('/blur/jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ export: BED.x.id, zones: BED.zones }) });
-      const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Erreur ' + r.status);
+      const d = await r.json(); if (!r.ok) throw new Error(srv(d.error) || 'Erreur ' + r.status);
       closeBlurEditor(); loadBlur();
     } catch (err) { $('#bedMsg').textContent = err.message; }
     $('#bedRender').disabled = false;
@@ -3739,7 +3750,7 @@ function wireBlurEditor() {
 async function startBlur(x) {
   const r = await fetch('/blur/jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ export: x.id, faces: true, plates: true }) });
   let d = {}; try { d = await r.json(); } catch (e) {}
-  if (!r.ok) throw new Error(d.error || ('Erreur ' + r.status));
+  if (!r.ok) throw new Error(srv(d.error) || ('Erreur ' + r.status));
   return d;
 }
 async function loadExports() {
@@ -3919,7 +3930,7 @@ function applyRights() {
 async function accountApi(body) {
   const r = await fetch('/auth/users', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Vigie': '1' }, body: JSON.stringify(body) });
   let d = {}; try { d = await r.json(); } catch (e) {}
-  if (!r.ok) throw new Error(d.error || ('Erreur ' + r.status));
+  if (!r.ok) throw new Error(srv(d.error) || ('Erreur ' + r.status));
   return d;
 }
 function note(el, text, ok) { el.textContent = text; el.className = 'note ' + (ok ? 'ok' : 'err'); el.hidden = !text; }
@@ -3982,7 +3993,7 @@ function savePrefs() {
 async function vapi(u, method, body) {
   const r = await fetch(u, { method: method || 'GET', headers: body ? { 'Content-Type': 'application/json', 'X-Vigie': '1' } : {}, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || ('Erreur ' + r.status));
+  if (!r.ok) throw new Error(srv(d.error) || ('Erreur ' + r.status));
   return d;
 }
 async function loadPush() {
@@ -4107,7 +4118,7 @@ async function loadAccounts() {
 async function guestApi(body) {
   const r = await fetch('/auth/guests', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Vigie': '1' }, body: JSON.stringify(body) });
   let d = {}; try { d = await r.json(); } catch (e) {}
-  if (!r.ok) throw new Error(d.error || ('Erreur ' + r.status));
+  if (!r.ok) throw new Error(srv(d.error) || ('Erreur ' + r.status));
   return d;
 }
 const GUEST_LABELS = { live: 'Direct', events: 'Événements', recordings: 'Enregistrements' };
@@ -4162,7 +4173,7 @@ async function loadJournal() {
   $('#jTable').innerHTML = '<tr><th>Quand</th><th>Événement</th><th>Compte</th><th>Adresse IP</th><th>Appareil</th></tr>' + (rows.length ? rows.map((x) => {
     const [t, k] = EV_LABELS[x.ev] || [x.ev, 'info'];
     const extra = x.target ? ' · ' + esc(x.target) + (x.role ? ' (' + esc(x.role) + ')' : '') + (x.hours ? ' (' + x.hours + ' h)' : '') : (x.expired ? ' · lien expiré' : '');
-    return '<tr><td class="mono">' + fmtDate(x.t) + ' ' + fmtTime(x.t) + '</td><td class="ev-' + k + '">' + t + extra + '</td><td>' + esc(x.user || '—') +
+    return '<tr><td class="mono">' + fmtDate(x.t) + ' ' + fmtTime(x.t) + '</td><td class="ev-' + k + '">' + t + extra + '</td><td>' + esc(srv(x.user) || '—') +
       '</td><td class="mono">' + esc(x.ip || '') + '</td><td>' + esc(x.ua || '') + '</td></tr>';
   }).join('') : '<tr><td colspan="5" class="muted">Rien pour l’instant.</td></tr>');
 }
@@ -4407,12 +4418,19 @@ function wireScreens() {
   if (can('events')) { refreshBadge(); setInterval(refreshBadge, 30000); }
 }
 
+// Langue : celle du navigateur par défaut ; ce choix est gardé sur cet appareil (cookie lu par nginx, qui sert la bonne page)
+document.querySelectorAll('[data-lang]').forEach((b) => {
+  if (b.dataset.lang === document.documentElement.lang) b.setAttribute('aria-pressed', 'true');
+  b.onclick = () => { document.cookie = 'spyglass_lang=' + b.dataset.lang + '; Path=/; Max-Age=31536000; SameSite=Lax'; location.reload(); };
+});
+
 // ---------- boot ----------
 async function boot() {
   const conf = window.VIGIE || {};
   if (conf.title) { document.title = conf.title; document.querySelector('.brand .bname').firstChild.textContent = conf.title; }
   $('#stVigie').textContent = conf.version || 'dev';
   try { ME = await fetch('/auth/me', { cache: 'no-store' }).then((r) => r.json()); } catch (e) {}
+  if (ME.guest) ME.user = srv(ME.user);
   if (ME.auth && !ME.user) { location.href = '/login.html'; return; }
   let cfg;
   try { cfg = await fetch('/api/config').then((r) => r.json()); }

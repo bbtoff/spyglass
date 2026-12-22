@@ -11,8 +11,8 @@ chmod 750 /config/vigie /config/vigie/layouts
 (
   while true; do
     setpriv --reuid=nginx --regid=nginx --init-groups python3 /opt/vigie/svc/vigie.py
-    echo "spyglass: service local arrêté, relance dans 5 s" >&2
+    echo "spyglass: local service stopped, restarting in 5 s" >&2
     sleep 5
   done
 ) </dev/null &
-echo "spyglass: service local démarré (données dans /config/vigie)"
+echo "spyglass: local service started (data in /config/vigie)"

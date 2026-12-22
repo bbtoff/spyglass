@@ -7,7 +7,6 @@ js_set $vigie_r auth.identRole;
 js_set $vigie_c auth.identCams;
 js_set $vigie_f auth.identFeatures;
 js_fetch_timeout 10s;
-__RESOLVER__
 
 # 10 tentatives de connexion par minute et par adresse IP
 limit_req_zone $binary_remote_addr zone=vigie_login:1m rate=10r/m;
@@ -16,6 +15,10 @@ limit_req_zone $server_port zone=vigie_login_all:1m rate=60r/m;
 # Home Assistant (mode absent / présent) : son propre compteur, sans gêner la connexion
 limit_req_zone $binary_remote_addr zone=vigie_hook:1m rate=30r/m;
 limit_req_zone $binary_remote_addr zone=vigie_admin:1m rate=60r/m;
+
+# Langue de la page : choix fait dans l'interface (cookie), sinon SPYGLASS_LANG, sinon celle du navigateur
+map $http_accept_language $vigie_lang_browser { default en; ~*^fr fr; }
+map $cookie_spyglass_lang $vigie_lang { default __LANG__; fr fr; en en; }
 
 map $http_upgrade $connection_upgrade {
     default upgrade;
@@ -94,7 +97,19 @@ __REALIP__
     location = /auth/logout { js_content auth.logout; }
     location = /auth/me { js_content auth.me; }
     location = /auth/status { js_content auth.status; }
-    location = /login.html { add_header Cache-Control "no-store"; include /etc/vigie/headers.conf; }
+    location = /login.html {
+        try_files /$vigie_lang$uri $uri =404;
+        add_header Cache-Control "no-store";
+        include /etc/vigie/headers.conf;
+    }
+    location = /index.html {
+        auth_request /auth/session;
+        error_page 401 = @login;
+        try_files /$vigie_lang$uri $uri =404;
+        add_header Cache-Control "no-cache";
+        add_header Vary "Cookie, Accept-Language";
+        include /etc/vigie/headers.conf;
+    }
 
     # Fichiers publics (installation sur l'écran d'accueil du téléphone)
     location ~ ^/(manifest\.webmanifest|icon\.svg|icon-(180|192|512)\.png|favicon\.ico)$ {
@@ -191,6 +206,7 @@ __REALIP__
         proxy_set_header X-Vigie-Cams $vigie_c;
         proxy_set_header X-Vigie-Features $vigie_f;
         proxy_set_header X-Vigie-Auth $vigie_auth;
+        proxy_set_header X-Vigie-Lang $vigie_lang;
         proxy_set_header Authorization "";
         proxy_set_header Cookie "";
         proxy_set_header Origin "";
@@ -226,4 +242,17 @@ __REALIP__
         proxy_read_timeout 1h;
         proxy_send_timeout 1h;
     }
+}
+
+# Relais interne vers Frigate, pour auth.js seulement (caméra d'un événement, relevé des caméras)
+server {
+    listen 127.0.0.1:8096;
+    access_log off;
+    location ~ ^/api/(stats|events/[A-Za-z0-9._%-]+)$ {
+        limit_except GET { deny all; }
+        proxy_pass __FRIGATE_URL__;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+    }
+    location / { return 404; }
 }

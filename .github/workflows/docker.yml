@@ -60,14 +60,13 @@ jobs:
           code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
           [ "$(code localhost:8080/)" = 302 ]                 || { echo "/ devrait rediriger"; exit 1; }
           curl -s -D - -o /dev/null localhost:8080/ | grep -i '^location: /login.html' || { echo "redirection non relative"; exit 1; }
-          curl -s -D - -o /dev/null -d 'user=x&password=y' localhost:8080/auth/login | grep -i '^location: /login.html' || { echo "redirection login non relative"; exit 1; }
+          [ "$(code -d 'user=x&password=y' localhost:8080/auth/login)" = 401 ] || { echo "échec de connexion : 401 attendu (CrowdSec)"; exit 1; }
           [ "$(code localhost:8080/api/config)" = 401 ]       || { echo "/api sans session devrait être 401"; exit 1; }
           [ "$(code localhost:8080/login.html)" = 200 ]       || { echo "login.html inaccessible"; exit 1; }
           [ "$(code localhost:8080/manifest.webmanifest)" = 200 ] || { echo "manifest inaccessible"; exit 1; }
           [ "$(code localhost:8080/icon-180.png)" = 200 ]     || { echo "icône inaccessible"; exit 1; }
           [ "$(code localhost:8080/index.html)" = 302 ]       || { echo "index.html accessible sans session"; exit 1; }
-          loc=$(curl -s -o /dev/null -w '%{redirect_url}' -d 'user=test&password=faux&next=/' localhost:8080/auth/login)
-          echo "$loc" | grep -q 'login.html?e=1'              || { echo "mauvais mot de passe accepté"; exit 1; }
+          curl -s -d 'user=test&password=faux&next=/' localhost:8080/auth/login | grep -q 'login.html?e=1' || { echo "mauvais mot de passe accepté"; exit 1; }
           curl -s -c jar -o /dev/null -d 'user=test&password=motdepasse-test&next=/' localhost:8080/auth/login
           grep -q vigie_session jar                           || { echo "pas de cookie de session"; exit 1; }
           [ "$(code -b jar localhost:8080/)" = 200 ]          || { echo "page refusée avec session"; exit 1; }
@@ -174,7 +173,7 @@ jobs:
           curl -s -b jar localhost:8080/vigie/push/key | grep -q '"key"'                  || { echo "notifications : clé KO"; exit 1; }
           curl -s -b jar localhost:8080/sw.js | grep -q 'showNotification'                || { echo "service worker absent"; exit 1; }
           docker exec vigie-test vigie-passwd --list
-          echo 'nouveau-motdepasse' | docker exec -i vigie-test vigie-passwd test
+          echo 'nouveau-motdepasse' | docker exec -i vigie-test spyglass-passwd test
           [ "$(code -b jar localhost:8080/api/config)" = 401 ] || { echo "session non invalidée"; exit 1; }
           echo "Tous les tests de connexion sont passés."
 

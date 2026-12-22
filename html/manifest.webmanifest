@@ -1,8 +1,7 @@
 {
   "name": "Spyglass",
   "short_name": "Spyglass",
-  "description": "Interface alternative pour Frigate",
-  "lang": "fr",
+  "description": "Viewing interface for Frigate",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

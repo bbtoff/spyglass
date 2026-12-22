@@ -20,7 +20,8 @@ const PERMS = '/config/permissions.json';
 const GUESTS = '/config/guests.json';          // accès temporaires (liens invités)
 const JOURNAL = '/config/journal.log';         // journal des connexions (une ligne JSON par événement)
 const HISTORY = '/config/camera-history.json'; // état des caméras dans le temps
-const FRIGATE_URL_FILE = '/etc/vigie/frigate-url';
+// Frigate vu par ce module : relais interne de nginx, qui sait joindre un nom défini par Docker (/etc/hosts)
+const FRIGATE = 'http://127.0.0.1:8096';
 const GUEST_FEATURES = ['live', 'events', 'recordings'];
 const COOKIE = 'vigie_session';
 const NAME_RE = /^[A-Za-z0-9._-]{1,64}$/;
@@ -276,7 +277,7 @@ function allowedRequest(r, rights) {
 // Caméra d'un événement, demandée à Frigate (null si inconnue ou si Frigate ne répond pas)
 async function eventCamera(id) {
   try {
-    const res = await ngx.fetch(fs.readFileSync(FRIGATE_URL_FILE, 'utf8').trim() + '/api/events/' + encodeURIComponent(id), { method: 'GET', max_response_body_size: 1048576 });
+    const res = await ngx.fetch(FRIGATE + '/api/events/' + encodeURIComponent(id), { method: 'GET', max_response_body_size: 1048576 });
     if (!res.ok) return null;
     const ev = await res.json();
     return String(ev.camera || '') || null;
@@ -391,7 +392,11 @@ async function login(r) {
     r.error('vigie: échec de connexion pour "' + name.slice(0, 64).replace(/[^A-Za-z0-9._@ -]/g, '?') + '" depuis ' + r.remoteAddress);
     journal(r, 'login_fail', name);
     await sleep(700);
-    r.return(303, '/login.html?e=1');
+    // 401 : c'est ce que guettent CrowdSec et fail2ban dans le journal du reverse proxy. La page de connexion
+    // affiche l'erreur elle-même ; sans JavaScript, on y retourne tout de suite.
+    r.headersOut['Content-Type'] = 'text/html; charset=utf-8';
+    r.headersOut['Cache-Control'] = 'no-store';
+    r.return(401, '<!doctype html><meta http-equiv="refresh" content="0;url=/login.html?e=1">');
     return;
   }
   const ttl = remember ? 30 * 86400 : 12 * 3600;
@@ -632,11 +637,9 @@ function journalGet(r) {
 // Toutes les minutes (js_periodic), relevé de /api/stats de Frigate. Pour chaque caméra, on garde des
 // plages [début, fin, état] : 1 = images reçues, 0 = aucune image, 2 = Frigate injoignable. 8 jours max.
 async function sample() {
-  let url = '';
-  try { url = fs.readFileSync(FRIGATE_URL_FILE, 'utf8').trim(); } catch (e) { return; }
   let stats = null;
   try {
-    const res = await ngx.fetch(url + '/api/stats', { method: 'GET', max_response_body_size: 1048576 });
+    const res = await ngx.fetch(FRIGATE + '/api/stats', { method: 'GET', max_response_body_size: 1048576 });
     if (res.ok) stats = await res.json();
   } catch (e) { stats = null; }
   let h = {};

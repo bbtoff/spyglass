@@ -93,6 +93,7 @@ check('foreign Origin on a write', adm('/api/export/entree/start/1/end/2', 'POST
 
 print('Accounts')
 time.sleep(7)
+check('a failed sign-in answers 401 (CrowdSec, fail2ban)', Client()('/auth/login', 'POST', 'user=nobody&password=x')[0] == 401); time.sleep(6.5)
 for n in ('constructor', '__proto__', 'toString'):
     check('inherited name does not sign in: ' + n, not Client().login(n, 'x'))
     time.sleep(6.5)
@@ -130,6 +131,13 @@ print('Page')
 adm('/'); csp = adm.headers.get('Content-Security-Policy') or ''
 script = [x for x in csp.split(';') if 'script-src' in x][0]
 check('scripts allowed by hash only', 'sha256-' in script and 'unsafe-inline' not in script and '__' not in script, script)
+
+print('Language')
+for lang, want in (('fr-CA,fr;q=0.9', 'lang="fr"'), ('en-US,en', 'lang="en"'), ('de', 'lang="en"')):
+    check('page for ' + lang, want in adm('/', headers={'Accept-Language': lang})[1][:200] and want in Client()('/login.html', headers={'Accept-Language': lang})[1][:200])
+check('chosen language wins', 'lang="fr"' in Client()('/login.html', headers={'Accept-Language': 'en', 'Cookie': 'spyglass_lang=fr'})[1][:200])
+check('odd language cookie', Client()('/login.html', headers={'Cookie': 'spyglass_lang=../../x'})[0] == 200)
+check('English page needs a session too', Client()('/en/index.html')[0] == 302)
 
 for n in ('sec.cam', 'sec.live', 'secXcam'): api({'action': 'delete', 'name': n})
 print('\n%s' % ('ALL SECURITY TESTS PASSED' if not fails else 'FAILED: ' + ', '.join(fails)))

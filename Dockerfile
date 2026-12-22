@@ -39,6 +39,9 @@ COPY vigie-passwd /usr/local/bin/vigie-passwd
 # même outil sous son nouveau nom
 RUN ln -s vigie-passwd /usr/local/bin/spyglass-passwd
 COPY html/ /usr/share/nginx/html/
+# Pages anglaises, générées depuis les françaises : la construction échoue s'il manque une traduction
+COPY i18n/ /tmp/i18n/
+RUN python3 /tmp/i18n/build.py /usr/share/nginx/html && rm -rf /tmp/i18n
 # Lecteur HLS pour les enregistrements et les événements
 ADD --checksum=sha256:99a4302fc2142d36c221ab34a88a0804efe1f4670b4420da8e2a712f4f77d85a https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js /usr/share/nginx/html/hls.min.js
 RUN chmod 755 /docker-entrypoint.d/40-vigie.sh /docker-entrypoint.d/41-vigie-blur.sh /docker-entrypoint.d/42-vigie-svc.sh /usr/local/bin/vigie-passwd \
