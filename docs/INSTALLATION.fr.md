@@ -37,7 +37,7 @@ depuis Internet, la mise à jour et le dépannage. Pour découvrir l'outil, voir
 
 ## Installation sur Unraid
 
-1. Copier le fichier [`unraid/my-Spyglass.xml`](../unraid/my-Spyglass.xml) dans
+1. Copier le fichier [`templates/spyglass.xml`](../templates/spyglass.xml) dans
    `/boot/config/plugins/dockerMan/templates-user/`
    (partage `flash` → `config/plugins/dockerMan/templates-user`).
 2. Onglet **Docker** → **Add Container** → choisir le template **Spyglass**.
