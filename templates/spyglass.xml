@@ -7,7 +7,7 @@
   <MyIP/>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://forums.unraid.net/topic/201698-support-spyglass-for-frigate/</Support>
+  <Support>https://github.com/bbtoff/spyglass/issues</Support>
   <Project>https://github.com/bbtoff/spyglass</Project>
   <Overview>Spyglass for Frigate: a viewing interface for Frigate NVR, in English and French. A camera grid that fills the screen, virtual cameras, replay of every camera at once, phone notifications, temporary guest links, face and plate blurring before sharing. Accounts and per-camera rights are kept in /config (spyglass-passwd command). Not affiliated with the Frigate project. Requires a running Frigate server.</Overview>
   <Category>Security: HomeAutomation:</Category>

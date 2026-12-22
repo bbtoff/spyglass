@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <CommunityApplications>
-  <Profile>Spyglass for Frigate, a lightweight viewing interface for Frigate NVR: a camera grid that fills the screen, virtual cameras, synced playback, phone notifications and per-user access. In English and French. For help, use the Unraid forum thread or open an issue on GitHub. Not affiliated with the Frigate project.</Profile>
+  <Profile>Spyglass for Frigate, a lightweight viewing interface for Frigate NVR: a camera grid that fills the screen, virtual cameras, synced playback, phone notifications and per-user access. In English and French. For help, open an issue on GitHub. Not affiliated with the Frigate project.</Profile>
   <Icon>https://raw.githubusercontent.com/bbtoff/spyglass/main/html/icon-512.png</Icon>
   <WebPage>https://github.com/bbtoff/spyglass</WebPage>
-  <Forum>https://forums.unraid.net/topic/201698-support-spyglass-for-frigate/</Forum>
+  <Forum>https://github.com/bbtoff/spyglass/issues</Forum>
 </CommunityApplications>
