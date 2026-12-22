@@ -6,7 +6,7 @@ The editor hides faces, plates or any other area of an export before you share i
 Blur…**. The original is never changed: Spyglass creates a blurred copy, without sound (voices identify people too), found in
 **Exports → Blurred versions**.
 
-![Blur editor](editor.png)
+![Blur editor](en/editor.png)
 
 ## In short
 

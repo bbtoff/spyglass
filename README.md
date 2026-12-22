@@ -104,7 +104,7 @@ click and they all play together. Jumps of 10 s and 1 min, previous / next event
 The **blur editor** hides faces and plates in an export before you send it: draw an area, let it track the subject, or
 start from automatic suggestions. Everything is computed in the container; the original is never changed.
 
-![Blur editor](docs/editor.png)
+![Blur editor](docs/en/editor.png)
 
 How to use it: [docs/BLURRING.md](docs/BLURRING.md).
 
